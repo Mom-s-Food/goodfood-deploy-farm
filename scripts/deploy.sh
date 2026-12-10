@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 state="$RUNNER_TEMP/goodfood"
 source_repo=Mom-s-Food/goodfood-main
 image_base=ghcr.io/mom-s-food/goodfood-main
 release=infra/deploy/staging/release.yaml
+phase="${1:-unknown}"
 
 # Actions logs are public. Keep private repository output and build metadata
 # on the temporary runner, and report only the phase that passed or failed.
 exec 3>&1
 exec >/dev/null 2>&1
-trap 'echo "::error::Backend deployment failed during $1." >&3' ERR
+trap 'echo "::error::Backend deployment failed during $phase." >&3' ERR
 
 fail() {
   echo "::error::$1" >&3
@@ -47,22 +48,32 @@ select_source() {
 validate() {
   bash scripts/ci/check-deploy-pins.sh --env staging
   helm lint infra/helm/goodfood
+
+  # Bake both targets in a single BuildKit solve so the common Rust build
+  # graph is shared. Use the native runner and publish only ARM64.
+  jq -n --arg image "$image_base" --arg commit "$(cat "$state/commit")" '
+    {group: {default: {targets: ["api", "worker"]}},
+     target: (["api", "worker"] | map(. as $kind | {
+       key: $kind, value: {
+         context: ".", dockerfile: "backend/Dockerfile", target: $kind,
+         platforms: ["linux/arm64"], args: {SERVER_VERSION: $commit},
+         tags: ["\($image)/\($kind):\($commit)"],
+         attest: ["type=provenance,mode=min", "type=sbom"]
+       }
+     }) | from_entries)}
+  ' > "$state/bake.json"
+  docker buildx bake --file "$state/bake.json" --print
 }
 
 publish() {
-  local commit version chart chart_error kind
-  commit="$(cat "$state/commit")"
+  local version chart chart_error kind
   version="$(awk '/^version: / {print $2}' infra/helm/goodfood/Chart.yaml)"
   [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || fail "Invalid Helm chart version."
 
   # The token's account owns GHCR access. Keep its registry config on this
   # runner and remove it when publishing finishes.
-  export DOCKER_CONFIG="$state/docker"
-  export HELM_REGISTRY_CONFIG="$DOCKER_CONFIG/helm.json"
-  mkdir -p "$DOCKER_CONFIG"
-  trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-  # Keep the buildx instance selected by setup-buildx-action.
-  export BUILDX_CONFIG="${BUILDX_CONFIG:-$HOME/.docker/buildx}"
+  export HELM_REGISTRY_CONFIG="$state/helm-registry.json"
+  trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -f -- "$HELM_REGISTRY_CONFIG"' EXIT
   local publisher
   publisher="$(gh api user --jq .login)"
   printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$publisher" --password-stdin
@@ -79,19 +90,6 @@ publish() {
     publish_chart=true
   fi
 
-  # Bake both targets in a single BuildKit solve so the common Rust build
-  # graph is shared. Use the native runner and publish only ARM64.
-  jq -n --arg image "$image_base" --arg commit "$commit" '
-    {group: {default: {targets: ["api", "worker"]}},
-     target: (["api", "worker"] | map(. as $kind | {
-       key: $kind, value: {
-         context: ".", dockerfile: "backend/Dockerfile", target: $kind,
-         platforms: ["linux/arm64"], args: {SERVER_VERSION: $commit},
-         tags: ["\($image)/\($kind):\($commit)"],
-         attest: ["type=provenance,mode=min", "type=sbom"]
-       }
-     }) | from_entries)}
-  ' > "$state/bake.json"
   docker buildx bake --file "$state/bake.json" --push --metadata-file "$state/images.json"
 
   if [[ "$publish_chart" == true ]]; then
@@ -143,11 +141,11 @@ verify() {
   fail "Flux did not serve the deployed revision before the staging health check expired."
 }
 
-case "${1:-}" in
+case "$phase" in
   select) select_source ;;
   validate|publish|rollout|verify)
     cd "$state/source"
-    "$1"
+    "$phase"
     ;;
   *) fail "Unknown deployment phase." ;;
 esac

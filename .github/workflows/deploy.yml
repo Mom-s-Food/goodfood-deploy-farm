@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.source.outputs.deploy == 'true' && !inputs.validate_only
+        if: steps.source.outputs.deploy == 'true' || inputs.validate_only
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
         if: steps.source.outputs.deploy == 'true' || inputs.validate_only
         with:
@@ -56,5 +56,5 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh rollout
       - name: Verify staging serves the deployed revision
-        if: '!inputs.validate_only && (steps.rollout.outputs.verify == ''true'' || steps.source.outputs.verify == ''true'')'
+        if: ${{ !inputs.validate_only && (steps.rollout.outputs.verify == 'true' || steps.source.outputs.verify == 'true') }}
         run: bash scripts/deploy.sh verify
