@@ -1,0 +1,61 @@
+name: Deploy backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner_check_only:
+        description: Check the runner without deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    environment: staging
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the native ARM64 runner
+        run: |
+          test "$(uname -m)" = aarch64
+          command -v gh jq git python3 curl
+          docker buildx version
+      - name: Select the latest backend change
+        id: source
+        if: '!inputs.runner_check_only'
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/deploy.sh select
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.source.outputs.deploy == 'true'
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        if: steps.source.outputs.deploy == 'true'
+        with:
+          version: v3.22.0
+      - name: Validate deployment inputs
+        if: steps.source.outputs.deploy == 'true'
+        run: bash scripts/deploy.sh validate
+      - name: Build and publish the API, worker and Helm chart
+        if: steps.source.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/deploy.sh publish
+      - name: Update staging pins for Flux
+        id: rollout
+        if: steps.source.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/deploy.sh rollout
+      - name: Verify staging serves the deployed revision
+        if: steps.rollout.outputs.verify == 'true' || steps.source.outputs.verify == 'true'
+        run: bash scripts/deploy.sh verify
