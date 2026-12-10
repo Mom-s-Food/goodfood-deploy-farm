@@ -3,8 +3,8 @@ name: Deploy backend
 on:
   workflow_dispatch:
     inputs:
-      runner_check_only:
-        description: Check the runner without deploying
+      validate_only:
+        description: Validate the runner and backend inputs without deploying
         type: boolean
         default: false
 
@@ -32,30 +32,29 @@ jobs:
           docker buildx version
       - name: Select the latest backend change
         id: source
-        if: '!inputs.runner_check_only'
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        if: steps.source.outputs.deploy == 'true'
+        if: steps.source.outputs.deploy == 'true' && !inputs.validate_only
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
-        if: steps.source.outputs.deploy == 'true'
+        if: steps.source.outputs.deploy == 'true' || inputs.validate_only
         with:
           version: v3.22.0
       - name: Validate deployment inputs
-        if: steps.source.outputs.deploy == 'true'
+        if: steps.source.outputs.deploy == 'true' || inputs.validate_only
         run: bash scripts/deploy.sh validate
       - name: Build and publish the API, worker and Helm chart
-        if: steps.source.outputs.deploy == 'true'
+        if: steps.source.outputs.deploy == 'true' && !inputs.validate_only
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh publish
       - name: Update staging pins for Flux
         id: rollout
-        if: steps.source.outputs.deploy == 'true'
+        if: steps.source.outputs.deploy == 'true' && !inputs.validate_only
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh rollout
       - name: Verify staging serves the deployed revision
-        if: steps.rollout.outputs.verify == 'true' || steps.source.outputs.verify == 'true'
+        if: '!inputs.validate_only && (steps.rollout.outputs.verify == ''true'' || steps.source.outputs.verify == ''true'')'
         run: bash scripts/deploy.sh verify

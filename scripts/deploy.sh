@@ -116,7 +116,7 @@ rollout() {
   if [[ -n "$changed" ]]; then
     bash scripts/ci/check-deploy-pins.sh --env staging
     git -c user.name='goodfood-deploy-farm[bot]' -c user.email='goodfood-deploy-farm[bot]@users.noreply.github.com' \
-      commit --only "$release" -m "deploy(staging): ${commit:0:12} [skip ci]" -m "Source-Commit: $commit"
+      commit --only -m "deploy(staging): ${commit:0:12} [skip ci]" -m "Source-Commit: $commit" -- "$release"
     # A non-fast-forward push rejects updates if main moved after our check.
     git_authenticated push origin HEAD:refs/heads/main
   fi
