@@ -32,7 +32,8 @@ select_source() {
 
   # A successful GitOps update is the new tip of main. A retry of that
   # deployment should verify the rollout instead of building the pin commit.
-  local deployed
+  local commit deployed message
+  commit="$(cat "$state/commit")"
   deployed="$(git log -1 --format='%(trailers:key=Source-Commit,valueonly)')"
   if [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] &&
      [[ "$(git rev-parse HEAD^)" == "$deployed" ]] &&
@@ -40,6 +41,20 @@ select_source() {
     printf '%s\n' "$deployed" > "$state/commit"
     echo 'verify=true' >> "$GITHUB_OUTPUT"
     echo "The current release is already pinned. Checking staging." >&3
+    return
+  fi
+
+  # A docs-only or mobile-only change needs no new images. Compare against
+  # the source of the current pins, not just against the previous commit.
+  if message="$(gh api -X GET "repos/$source_repo/commits" -f sha="$commit" -f path="$release" \
+       -f per_page=1 --jq '.[0].commit.message // empty')" &&
+     deployed="$(printf '%s\n' "$message" | git interpret-trailers --parse | sed -n 's/^Source-Commit: //p')" &&
+     [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] &&
+     (git cat-file -e "$deployed^{commit}" || git_authenticated fetch --quiet --depth=1 origin "$deployed") &&
+     git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' ":(exclude)$release"; then
+    printf '%s\n' "$deployed" > "$state/commit"
+    echo 'verify=true' >> "$GITHUB_OUTPUT"
+    echo "The backend inputs match the pinned release. Checking staging." >&3
     return
   fi
   echo 'deploy=true' >> "$GITHUB_OUTPUT"
@@ -75,9 +90,11 @@ publish() {
   export HELM_REGISTRY_CONFIG="$state/helm-registry.json"
   trap 'docker logout ghcr.io >/dev/null 2>&1 || true; rm -f -- "$HELM_REGISTRY_CONFIG"' EXIT
   local publisher
-  publisher="$(gh api user --jq .login)"
-  printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$publisher" --password-stdin
-  printf '%s' "$GH_TOKEN" | helm registry login ghcr.io --username "$publisher" --password-stdin
+  publisher="$(gh api user --jq .login)" || fail "Could not identify the GHCR publisher."
+  printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$publisher" --password-stdin ||
+    fail "Docker could not authenticate to GHCR."
+  printf '%s' "$GH_TOKEN" | helm registry login ghcr.io --username "$publisher" --password-stdin ||
+    fail "Helm could not authenticate to GHCR."
   unset GH_TOKEN
 
   chart="oci://$image_base/charts"
@@ -90,9 +107,12 @@ publish() {
     publish_chart=true
   fi
 
-  docker buildx bake --file "$state/bake.json" --push --metadata-file "$state/images.json"
+  echo "Building and publishing both ARM64 images." >&3
+  docker buildx bake --file "$state/bake.json" --push --metadata-file "$state/images.json" ||
+    fail "BuildKit could not build or publish the backend images."
 
   if [[ "$publish_chart" == true ]]; then
+    echo "Publishing the Helm chart." >&3
     helm package infra/helm/goodfood --destination "$state"
     helm push "$state/goodfood-$version.tgz" "$chart"
   fi

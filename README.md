@@ -2,6 +2,18 @@
 
 Open [Deploy backend](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/deploy.yml) and choose **Run workflow** on `main` to deploy the current Good Food backend to staging. Runs have a 45-minute limit. Select the validation option to check the runner and backend inputs without deploying.
 
-The workflow builds the API and worker together on a native ARM64 runner and publishes the Helm chart when its version changes. It records the immutable image digests in the private GitOps repository, then waits for staging to serve the selected revision and pass its health checks.
+The workflow builds the API and worker together on a native ARM64 runner and publishes the Helm chart when its version changes. It records the immutable image digests in the private GitOps repository, then waits for Flux on OCI staging to serve the selected revision and pass its health checks. When only mobile or documentation files have changed since the current release, it checks staging using the existing images.
+
+From any authenticated coding session or terminal, use GitHub CLI:
+
+```sh
+gh workflow run deploy.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main
+```
+
+An integration can call the same GitHub REST endpoint. A fine-grained token needs Actions write access to the public farm repository.
+
+```sh
+gh api --method POST repos/Mom-s-Food/goodfood-deploy-farm/actions/workflows/deploy.yml/dispatches -f ref=main
+```
 
 The `staging` environment requires the existing Good Food `PRIVATE_REPO_PAT` from the shared vault, with access to read and update the private source repository and publish to its GHCR packages. Add it through the [staging environment settings](https://github.com/Mom-s-Food/goodfood-deploy-farm/settings/environments). Private build output stays on the runner.
