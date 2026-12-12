@@ -1,5 +1,7 @@
 # Good Food backend deploy
 
+Automated tests can pass `-f source_digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"` from the private checkout. The workflow verifies the selected main tip before running tests. A newer push makes an older request fail the check. This input cannot select another branch or commit. Manual runs can omit it to test the latest main. Unit and regression runs have separate queues.
+
 For the database-free T1 lane, run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f suite=unit`. The default regression lane uses PostgreSQL. Neither lane deploys the application.
 
 Run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main` to check the current private main against disposable PostgreSQL before deployment. The [test workflow](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/test.yml) reports numbered suites. Detailed logs stay on the temporary runner. This workflow does not publish images or change staging.

@@ -10,12 +10,16 @@ on:
         options:
           - regression
           - unit
+      source_digest:
+        description: Optional SHA-256 of the expected private main commit ID
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: backend-tests
+  group: backend-tests-${{ inputs.suite }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +36,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
+      - name: Verify requested revision
+        if: inputs.source_digest != ''
+        env:
+          EXPECTED_DIGEST: ${{ inputs.source_digest }}
+        run: |
+          set -euo pipefail
+          revision="$(git -C "$RUNNER_TEMP/goodfood/source" rev-parse --verify HEAD)"
+          actual="$(printf %s "$revision" | sha256sum | cut -d' ' -f1)"
+          if [[ ! "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ || "$actual" != "$EXPECTED_DIGEST" ]]; then
+            echo "::error::The selected main revision does not match the request. Dispatch from current main."
+            exit 1
+          fi
       - name: Start disposable PostgreSQL
         if: inputs.suite == 'regression'
         run: |
