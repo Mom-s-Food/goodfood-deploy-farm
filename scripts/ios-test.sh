@@ -44,13 +44,22 @@ seen = set()
 for path in map(pathlib.Path, sys.argv[1:]):
     if not path.is_file():
         continue
-    for line in path.read_text(errors="replace").splitlines():
+    lines = path.read_text(errors="replace").splitlines()
+    for index, line in enumerate(lines):
         match = re.search(r"([^/\s]+\.swift):(\d+):(\d+):\s*(?:(?:fatal )?error:|Expectation failed|Issue recorded|A snapshot|requirement failed|caught error)", line, re.I)
         if not match:
             continue
         file_id = hashlib.sha256(match[1].encode()).hexdigest()[:12]
         kind = next((k for k in ("cannot find", "does not conform", "cannot convert", "has no member", "unused", "ambiguous", "actor-isolated", "not sendable", "missing argument", "invalid redeclaration", "extra argument", "unavailable", "deprecated", "cannot infer", "cannot be used", "must be declared", "requires that", "unexpected", "expected", "immutable value", "conflicting", "no exact matches", "non-exhaustive", "exhaustive", "cannot be mutated", "isolated", "concurrency", "type-check", "unable to resolve", "not marked", "not allowed") if k in line.lower()), "other")
         seen.add((file_id, int(match[2]), int(match[3]), kind))
+        if match[2] == "1" or "macro" in match[1]:
+            for nearby in lines[max(0, index-8):index+18]:
+                for origin in re.finditer(r"([\w-]+\.swift):(\d+):?(\d*)", nearby):
+                    if origin[2] != "1":
+                        seen.add((hashlib.sha256(origin[1].encode()).hexdigest()[:12], int(origin[2]), int(origin[3] or 0), "macro context"))
+            for reason in ("mutating", "can throw", "throwing", "inout", "noncopyable", "nonisolated", "main actor", "escaping closure", "captures", "does not support", "sending", "private", "try", "await", "cannot call", "operator", "non-sendable", "data races", "generic parameter", "cannot use", "is inaccessible", "is not a member"):
+                if reason in line.lower():
+                    seen.add((file_id, int(match[2]), int(match[3]), reason))
 for item in sorted(seen)[:25]:
     print("Compiler diagnostic", *item)
 PY
