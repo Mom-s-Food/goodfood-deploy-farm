@@ -1,0 +1,59 @@
+name: Luna photo checks
+on:
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run three paid development cases with a USD 2 stop threshold
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: luna-development
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select private main
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/deploy.sh select
+      - name: Verify reviewed source and validate fixtures offline
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/goodfood/source/backend"
+          digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"
+          [[ "$digest" == 0c2bd559e504fef8a30eb9b3a9ed1633a950f2df3c679849c4b4655ffaac7aed ]] || {
+            echo "::error::Review the new source revision before updating the digest."
+            exit 1
+          }
+          cargo build --locked -p goodfood-evals --bin evals >"$RUNNER_TEMP/build.log" 2>&1
+          ./target/debug/evals --root ../evals --gate >"$RUNNER_TEMP/offline.log" 2>&1
+      - name: Evaluate fixed development cases
+        if: inputs.live
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
+        run: |
+          set -euo pipefail
+          [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::Missing development key"; exit 1; }
+          cd "$RUNNER_TEMP/goodfood/source/backend"
+          ./target/debug/evals --root ../evals --run --mode live --split dev --suite meal-photo \
+            --models openai:gpt-6-luna --efforts low --judge-model gpt-6-luna --judge-effort low \
+            --parallel 1 --repeats 1 --cases mp-0059,mp-0082,mp-0152 --max-cases 3 \
+            --max-cost-usd 2 --json "$RUNNER_TEMP/report.json" >"$RUNNER_TEMP/live.log" 2>&1
+      - name: Report numeric results only
+        if: always() && inputs.live
+        run: python3 -I scripts/luna-results.py "$RUNNER_TEMP/report.json"

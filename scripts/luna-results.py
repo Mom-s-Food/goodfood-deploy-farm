@@ -1,0 +1,37 @@
+"""Only numeric summaries of fixed cases may leave the temporary runner."""
+import json
+import sys
+from pathlib import Path
+
+
+def summarize(report):
+    pair, = report["pairs"]
+    suite, = pair["suites"]
+    route, = pair["routes"]
+    stats = route["stats"]
+    if (report["split"] != "dev" or report["repeats"] != 1
+            or pair["pair"]["model"] != "gpt-6-luna"
+            or suite["suite"] != "meal-photo" or suite["caseRuns"] != 3):
+        raise ValueError
+    metric, = (m for m in suite["metrics"] if m["metric"] == "top1_food_accuracy")
+    failures = {f["case"] for f in suite.get("failures", [])}
+    cases = ["mp-0059", "mp-0082", "mp-0152"]
+    if not failures.issubset(cases):
+        raise ValueError
+    values = [metric["passed"], metric["total"], stats["calls"], stats["invalid"],
+              stats["unavailable"], stats["costMicroUsd"], report["judge"]["costMicroUsd"]]
+    if any(type(n) is not int or n < 0 for n in values):
+        raise ValueError
+    passed, total, calls, invalid, unavailable, cost, judge = values
+    print(f"Top choice accuracy {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
+    for index, case in enumerate(cases, 1):
+        print(f"Case {index} flagged {int(case in failures)}")
+    return bool(failures or invalid or unavailable or calls < 3 or total == 0 or passed != total)
+
+
+if __name__ == "__main__":
+    try:
+        failed = summarize(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        sys.exit("Missing or incomplete evaluation report.")
+    sys.exit(int(failed))
