@@ -52,6 +52,7 @@ jobs:
           cd "$RUNNER_TEMP/goodfood/source"
           log="$RUNNER_TEMP/results"
           if ! bash scripts/test/run.sh --lane T1 > "$log" 2>&1; then
+            grep -E '^T1 target [0-9]+ failed$' "$log" || true
             echo "::error::Unit tests failed after $(grep -c '^==> T1 ' "$log" || true) groups started."
             exit 1
           fi
