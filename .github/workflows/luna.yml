@@ -3,8 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: Run three paid development cases with a USD 2 stop threshold
+        description: Run paid development checks with a USD 2 stop threshold
         required: true
+        type: boolean
+        default: false
+      full_dev:
+        description: Evaluate all 180 development photos instead of three
         type: boolean
         default: false
 
@@ -46,14 +50,19 @@ jobs:
         if: inputs.live
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
+          FULL_DEV: ${{ inputs.full_dev }}
         run: |
           set -euo pipefail
           [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::Missing development key"; exit 1; }
           cd "$RUNNER_TEMP/goodfood/source/backend"
+          scope=(--parallel 1 --cases mp-0059,mp-0082,mp-0152 --max-cases 3)
+          if [[ "$FULL_DEV" == true ]]; then scope=(--parallel 3 --max-cases 180); fi
           ./target/debug/evals --root ../evals --run --mode live --split dev --suite meal-photo \
             --models openai:gpt-6-luna --efforts low --judge-model gpt-6-luna --judge-effort low \
-            --parallel 1 --repeats 1 --cases mp-0059,mp-0082,mp-0152 --max-cases 3 \
+            "${scope[@]}" --repeats 1 \
             --max-cost-usd 2 --json "$RUNNER_TEMP/report.json" >"$RUNNER_TEMP/live.log" 2>&1
       - name: Report numeric results only
         if: always() && inputs.live
-        run: python3 -I scripts/luna-results.py "$RUNNER_TEMP/report.json"
+        env:
+          FULL_DEV: ${{ inputs.full_dev }}
+        run: python3 -I scripts/luna-results.py "$RUNNER_TEMP/report.json" "$FULL_DEV"
