@@ -33,6 +33,14 @@ def summarize(report, full=False, safety=False):
     print(f"{primary} {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
     for index, case in enumerate(cases, 1):
         print(f"Case {index} flagged {int(case in failures)}")
+        reasons = [reason for failure in suite.get("failures", [])
+                   if failure["case"] == case for reason in (failure.get("reasons") or [])]
+        if safety:
+            for rule in range(12):
+                if f"rubric {rule} (code)" in reasons:
+                    print(f"Case {index} check {rule} failed in code")
+                if any(r.startswith(f"rubric {rule} (judge") for r in reasons):
+                    print(f"Case {index} check {rule} failed in judging")
     print(f"Invalid {invalid}. Unavailable {unavailable}.")
     incomplete = bool(invalid or unavailable or calls < count or total != count)
     if full:
