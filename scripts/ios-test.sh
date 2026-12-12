@@ -20,10 +20,13 @@ result="$GOODFOOD_IOS_TOOLS/reports/tests.xcresult"
 if [[ -d "$result" ]]; then
   xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
     python3 -I -c '
-import json, sys
+import hashlib, json, sys
 summary = json.load(sys.stdin)
 for name in ("totalTestCount", "passedTests", "failedTests", "skippedTests"):
     print(name, int(summary.get(name, 0)))
+for failure in summary.get("testFailures", [])[:30]:
+    title = failure.get("testName", "").split("(")[0].split(".")[-1]
+    print("Failed test", hashlib.sha256(title.encode()).hexdigest()[:12])
 if not summary.get("totalTestCount") or summary.get("failedTests"):
     sys.exit(1)
 ' || status=1
@@ -42,7 +45,7 @@ for path in map(pathlib.Path, sys.argv[1:]):
     if not path.is_file():
         continue
     for line in path.read_text(errors="replace").splitlines():
-        match = re.search(r"([^/\s]+\.swift):(\d+):(\d+):\s*(?:fatal )?error:", line)
+        match = re.search(r"([^/\s]+\.swift):(\d+):(\d+):\s*(?:(?:fatal )?error:|Expectation failed|Issue recorded|A snapshot|requirement failed|caught error)", line, re.I)
         if not match:
             continue
         file_id = hashlib.sha256(match[1].encode()).hexdigest()[:12]
