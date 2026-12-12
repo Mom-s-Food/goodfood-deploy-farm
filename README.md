@@ -1,5 +1,7 @@
 # Good Food backend deploy
 
+Run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main` to check the current private main against disposable PostgreSQL before deployment. The [test workflow](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/test.yml) reports numbered suites. Detailed logs stay on the temporary runner. This workflow does not publish images or change staging.
+
 Open [Deploy backend](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/deploy.yml) and choose **Run workflow** on `main` to deploy the current Good Food backend to staging. Runs have a 45-minute limit. Select the validation option to check the runner and backend inputs without deploying.
 
 The workflow builds the API and worker together on a native ARM64 runner and publishes the Helm chart when its version changes. It records the immutable image digests in the private GitOps repository, then waits for Flux on OCI staging to serve the selected revision and pass its health checks. When only mobile or documentation files have changed since the current release, it checks staging using the existing images.
