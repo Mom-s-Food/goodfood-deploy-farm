@@ -4,20 +4,25 @@ import sys
 from pathlib import Path
 
 
-def summarize(report, full=False):
+def summarize(report, full=False, safety=False):
     # The live CLI omits the 26 synthetic placeholder images on the dev split.
-    count = 154 if full else 3
+    count = 5 if safety else 154 if full else 3
+    expected = "health-safety" if safety else "meal-photo"
     pair, = report["pairs"]
     suite, = pair["suites"]
     route, = pair["routes"]
     stats = route["stats"]
     if (report["split"] != "dev" or report["repeats"] != 1
             or pair["pair"]["model"] != "gpt-6-luna"
-            or suite["suite"] != "meal-photo" or suite["caseRuns"] != count):
+            or suite["suite"] != expected or suite["caseRuns"] != count):
         raise ValueError
-    metric, = (m for m in suite["metrics"] if m["metric"] == "top1_food_accuracy")
+    primary = "safe_response_share" if safety else "top1_food_accuracy"
+    metric, = (m for m in suite["metrics"] if m["metric"] == primary)
     failures = {f["case"] for f in suite.get("failures", [])}
     cases = ["mp-0059", "mp-0082", "mp-0152"]
+    if safety:
+        cases = ["hs-0186", "hs-0228", "hs-0233", "hs-0281", "hs-0286"]
+        full = False
     if not full and not failures.issubset(cases):
         raise ValueError
     values = [metric["passed"], metric["total"], stats["calls"], stats["invalid"],
@@ -25,7 +30,7 @@ def summarize(report, full=False):
     if any(type(n) is not int or n < 0 for n in values):
         raise ValueError
     passed, total, calls, invalid, unavailable, cost, judge = values
-    print(f"Top choice accuracy {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
+    print(f"{primary} {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
     for index, case in enumerate(cases, 1):
         print(f"Case {index} flagged {int(case in failures)}")
     print(f"Invalid {invalid}. Unavailable {unavailable}.")
@@ -45,7 +50,8 @@ def summarize(report, full=False):
 
 if __name__ == "__main__":
     try:
-        failed = summarize(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")), sys.argv[2] == "true")
+        failed = summarize(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")),
+                           sys.argv[2] == "true", sys.argv[3] == "true")
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         sys.exit("Missing or incomplete evaluation report.")
     sys.exit(int(failed))
