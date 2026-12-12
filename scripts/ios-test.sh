@@ -26,14 +26,30 @@ for name in ("totalTestCount", "passedTests", "failedTests", "skippedTests"):
     print(name, int(summary.get(name, 0)))
 if not summary.get("totalTestCount") or summary.get("failedTests"):
     sys.exit(1)
-'
+' || status=1
 else
   echo "::error::The simulator run did not produce a result bundle."
   status=1
 fi
 if [[ "$status" != 0 ]]; then
-  for reason in 'Unable to find a destination' 'Could not resolve package' 'command not found' 'SwiftCompile failed' 'No space left'; do
+  for reason in 'Unable to find a destination' 'Could not resolve package' 'command not found' 'SwiftCompile failed' 'No space left' 'Failed to boot' 'failed to install' 'unable to attach' 'test runner exited' 'Failed to build' 'Testing cancelled' 'early unexpected exit' 'failed to start' 'cannot be loaded' 'duplicate output file' 'package resolution' 'failed to load' 'linker command failed' 'missing required module' 'file not found' 'requires a development team' 'could not build' 'Macro expansion' 'Testing failed' 'Stack dump' 'device failed' 'timed out' 'internal error'; do
     if grep -Fqi "$reason" "$log"; then echo "::error::$reason"; fi
   done
+  python3 -I - "$log" "$GOODFOOD_IOS_TOOLS/reports/test.log" <<'PY'
+import hashlib, pathlib, re, sys
+seen = set()
+for path in map(pathlib.Path, sys.argv[1:]):
+    if not path.is_file():
+        continue
+    for line in path.read_text(errors="replace").splitlines():
+        match = re.search(r"([^/\s]+\.swift):(\d+):(\d+):\s*(?:fatal )?error:", line)
+        if not match:
+            continue
+        file_id = hashlib.sha256(match[1].encode()).hexdigest()[:12]
+        kind = next((k for k in ("cannot find", "does not conform", "cannot convert", "has no member", "unused", "ambiguous", "actor-isolated", "not sendable", "missing argument", "invalid redeclaration", "extra argument", "unavailable", "deprecated", "cannot infer", "cannot be used", "must be declared", "requires that", "unexpected", "expected", "immutable value", "conflicting", "no exact matches", "non-exhaustive", "exhaustive", "cannot be mutated", "isolated", "concurrency", "type-check", "unable to resolve", "not marked", "not allowed") if k in line.lower()), "other")
+        seen.add((file_id, int(match[2]), int(match[3]), kind))
+for item in sorted(seen)[:25]:
+    print("Compiler diagnostic", *item)
+PY
   exit 1
 fi
