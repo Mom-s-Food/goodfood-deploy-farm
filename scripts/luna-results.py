@@ -5,7 +5,8 @@ from pathlib import Path
 
 
 def summarize(report, full=False):
-    count = 180 if full else 3
+    # The live CLI omits the 26 synthetic placeholder images on the dev split.
+    count = 154 if full else 3
     pair, = report["pairs"]
     suite, = pair["suites"]
     route, = pair["routes"]
@@ -27,11 +28,11 @@ def summarize(report, full=False):
     print(f"Top choice accuracy {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
     for index, case in enumerate(cases, 1):
         print(f"Case {index} flagged {int(case in failures)}")
-    if invalid or unavailable or calls < count or total != count:
-        return True
+    print(f"Invalid {invalid}. Unavailable {unavailable}.")
+    incomplete = bool(invalid or unavailable or calls < count or total != count)
     if full:
         metrics = {m["metric"]: m for m in suite["metrics"]}
-        failed = False
+        failed = incomplete
         for name in ("top1_food_accuracy", "paired_calories_median_abs_pct_error",
                      "item_grams_log_error_sd", "calories_within_40pct_share",
                      "no_people_mentioned_share"):
@@ -39,7 +40,7 @@ def summarize(report, full=False):
             print(f"{name} {float(m['score']):.4f} threshold {float(m['threshold']):.4f}")
             failed |= m["meets"] is not True
         return failed
-    return bool(failures or passed != total)
+    return bool(incomplete or failures or passed != total)
 
 
 if __name__ == "__main__":
