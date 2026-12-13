@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-package
+  group: goodfood-farm
   cancel-in-progress: false
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: macos-26
     environment: staging
-    timeout-minutes: 55
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

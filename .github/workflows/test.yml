@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-tests-${{ inputs.suite }}
+  group: goodfood-farm
   cancel-in-progress: false
 
 jobs:

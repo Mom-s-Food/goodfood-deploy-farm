@@ -23,7 +23,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: luna-development
+  group: goodfood-farm
   cancel-in-progress: false
 
 jobs:
@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/goodfood/source/backend"
           digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"
-          [[ "$digest" == 072671503bc9bfd6e07377dedfa774be2ae092eb0dbeccf712747b643eb24803 ]] || {
+          [[ "$digest" == 24e4ada673ff428a635719066cdd8dede49ab3846975a69e931eb19035cdbca4 ]] || {
             echo "::error::Review the new source revision before updating the digest."
             exit 1
           }

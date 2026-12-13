@@ -1,5 +1,17 @@
 # Good Food backend deploy
 
+All workflows share one farm slot. Main is checked at minute 17 each hour (UTC).
+The scheduled poll skips a previously verified pair of application and farm
+revisions. A cache eviction causes a fresh check. Manual runs always recheck.
+The cache contains only a public helper file, never private build outputs.
+
+The first runner has 27 minutes for repository checks, offline tests and
+database regressions. These run in order and reuse the same local Cargo build.
+The ARM64 staging job has 17 minutes and observes the original 45-minute
+deadline across runner handoff. A failed check prevents publication. The farm
+records success only after the staging health check passes. Scheduled runs
+never call paid AI evaluations or deploy to production.
+
 ## Test and deploy one revision
 
 Run [Verify backend main](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/verify.yml) on the farm's main branch. It reads the private main tip once and starts both backend suites. Each runner verifies the same revision before running tests. The optional staging job waits for both suites, then checks the revision again before publishing. If main advances, rerun verification. The existing publication check also prevents updating staging pins if main moves during the build.

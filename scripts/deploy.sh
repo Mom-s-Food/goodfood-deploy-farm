@@ -1,6 +1,18 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# Count runner handoff time against the caller's total budget.
+if [[ -n "${FARM_DEADLINE:-}" ]]; then
+  [[ "$FARM_DEADLINE" =~ ^[0-9]{10}$ ]] || exit 1
+  remaining=$((FARM_DEADLINE - $(date +%s)))
+  if (( remaining <= 5 )); then
+    echo "::error::The staging run has reached its time limit."
+    exit 124
+  fi
+  unset FARM_DEADLINE
+  exec timeout --kill-after=5s "$((remaining - 5))" bash "$0" "$@"
+fi
+
 state="$RUNNER_TEMP/goodfood"
 source_repo=Mom-s-Food/goodfood-main
 image_base=ghcr.io/mom-s-food/goodfood-main

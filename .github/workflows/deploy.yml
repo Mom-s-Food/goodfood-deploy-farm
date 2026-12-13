@@ -6,6 +6,12 @@ on:
       PRIVATE_REPO_PAT:
         required: true
     inputs:
+      deadline:
+        type: string
+        required: true
+      minutes:
+        type: number
+        default: 45
       source_digest:
         type: string
         required: true
@@ -30,14 +36,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-staging
+  # A reusable call already holds the caller's lock.
+  group: ${{ github.workflow == 'Verify backend main' && 'goodfood-farm-rollout' || 'goodfood-farm' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.minutes || 45 }}
+    env:
+      FARM_DEADLINE: ${{ inputs.deadline }}
     environment: staging
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,5 +88,12 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh rollout
       - name: Verify staging serves the deployed revision
+        id: health
         if: ${{ !inputs.validate_only && (steps.rollout.outputs.verify == 'true' || steps.source.outputs.verify == 'true') }}
         run: bash scripts/deploy.sh verify
+      - name: Remember successful checks and staging health
+        if: github.workflow == 'Verify backend main' && steps.health.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: scripts/source-digest.sh
+          key: staged-${{ github.sha }}-${{ inputs.source_digest }}
