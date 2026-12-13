@@ -27,11 +27,18 @@ for name, workflow in workflows.items():
 
 verify = workflows["verify"]
 assert verify["on"]["schedule"] == [{"cron": "24 * * * *"}]
+assert verify["on"]["push"] == {
+    "branches": ["main"],
+    "paths": [".github/workflows/luna.yml", ".github/workflows/verify.yml"],
+}
+assert set(verify["on"]) == {"schedule", "push", "workflow_dispatch"}
+assert verify["on"]["workflow_dispatch"]["inputs"]["deploy"]["default"] == "false"
 jobs = verify["jobs"]
 assert list(jobs) == ["check", "deploy"]
 check, deploy = jobs.values()
 assert deploy["needs"] == "check"
-assert deploy["if"] == "needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.deploy)"
+automatic = "github.event_name == 'schedule' || github.event_name == 'push'"
+assert deploy["if"] == f"needs.check.outputs.changed == 'true' && ({automatic} || inputs.deploy)"
 assert deploy["with"]["deadline"] == "${{ needs.check.outputs.deadline }}"
 assert check["outputs"]["deadline"] == "${{ steps.clock.outputs.deadline }}"
 assert workflows["deploy"]["jobs"]["deploy"]["env"]["FARM_DEADLINE"] == "${{ inputs.deadline }}"
@@ -40,7 +47,7 @@ assert deploy["with"]["source_digest"] == "${{ needs.check.outputs.digest }}"
 assert int(check["timeout-minutes"]) + int(deploy["with"]["minutes"]) <= 45
 steps = check["steps"]
 lookup = next(s for s in steps if s.get("id") == "previous")
-assert lookup["if"] == "github.event_name == 'schedule'"
+assert lookup["if"] == automatic
 assert lookup["with"]["lookup-only"] == "true"
 assert "github.sha" in lookup["with"]["key"] and "outputs.digest" in lookup["with"]["key"]
 phases = [s["run"].split()[-1] for s in steps if s.get("run","").startswith("bash scripts/check-main.sh ")]

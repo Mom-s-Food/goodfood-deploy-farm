@@ -1,7 +1,11 @@
 # Good Food backend deploy
 
 All workflows share one farm slot. Main is scheduled for minute 24 each hour (UTC).
-The scheduled poll skips a previously verified pair of application and farm
+Pushing a change to the farm's Luna or verification workflow on main also
+starts verification. This covers reviewed revision updates even if GitHub
+delays the hourly trigger. The farm selects current application main at
+run time. A private-only push still relies on the hourly poll. Both automatic
+triggers verify staging after checks pass and skip a previously verified pair of application and farm
 revisions. A cache eviction causes a fresh check. Manual runs always recheck.
 The cache contains only a public helper file, never private build outputs.
 
@@ -9,7 +13,7 @@ The first runner has 27 minutes for repository checks, offline tests and
 database regressions. These run in order and reuse the same local Cargo build.
 The ARM64 staging job has 17 minutes and observes the original 45-minute
 deadline across runner handoff. A failed check prevents publication. The farm
-records success only after the staging health check passes. Scheduled runs
+records success only after the staging health check passes. Automatic runs
 never call paid AI evaluations or deploy to production.
 
 ## Test and deploy one revision
@@ -24,7 +28,7 @@ gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main
 gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f deploy=true
 ```
 
-The same workflow handles manual and hourly verification. It runs the repository safeguards, contract checks, infrastructure validation, Helm and GitOps checks, offline unit suite, tooling checks and database regressions. Manual verification leaves staging unchanged unless deployment is selected.
+The same workflow handles manual and automatic verification. It runs the repository safeguards, contract checks, infrastructure validation, Helm and GitOps checks, offline unit suite, tooling checks and database regressions. Manual verification leaves staging unchanged unless deployment is selected.
 
 ## Individual workflows
 

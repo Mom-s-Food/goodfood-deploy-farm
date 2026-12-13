@@ -2,6 +2,11 @@ name: Verify backend main
 on:
   schedule:
     - cron: '24 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/luna.yml
+      - .github/workflows/verify.yml
   workflow_dispatch:
     inputs:
       deploy:
@@ -43,8 +48,8 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/source-digest.sh select
       - id: previous
-        name: Skip unchanged verified revisions on the hourly poll
-        if: github.event_name == 'schedule'
+        name: Skip unchanged verified revisions on automatic runs
+        if: github.event_name == 'schedule' || github.event_name == 'push'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           lookup-only: 'true'
@@ -123,7 +128,7 @@ jobs:
         run: bash scripts/check-main.sh regression
   deploy:
     needs: check
-    if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.deploy)
+    if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.deploy)
     uses: ./.github/workflows/deploy.yml
     secrets:
       PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
