@@ -60,7 +60,11 @@ for name in ("totalTestCount", "passedTests", "failedTests", "skippedTests"):
     print(name, int(summary.get(name, 0)))
 for failure in summary.get("testFailures", [])[:30]:
     title = failure.get("testName", "").split("(")[0].split(".")[-1]
-    print("Failed test", hashlib.sha256(title.encode()).hexdigest()[:12])
+    message = str(failure.get("failureText", "")).lower()
+    kinds = ("time limit", "timed out", "did not finish loading", "never stopped scrolling", "snapshot",
+             "expectation failed", "caught error", "crash", "signal", "exited", "cancelled", "requirement failed")
+    print("Failed test", hashlib.sha256(title.encode()).hexdigest()[:12],
+          next((k for k in kinds if k in message), "other"))
 if not summary.get("totalTestCount") or summary.get("failedTests"):
     sys.exit(1)
 ' || status=1
