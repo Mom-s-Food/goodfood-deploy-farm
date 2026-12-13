@@ -19,9 +19,41 @@ log="$RUNNER_TEMP/ios-package.log"
 status=0
 task=test
 if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi
-bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
+if [[ "${APP_SMOKE:-false}" == true ]]; then
+  [[ "$task" == test ]] || { echo "::error::Choose either recording or app smoke."; exit 1; }
+  export MAESTRO_CLI_NO_ANALYTICS=1
+  for phase in tools build journeys; do
+    echo "Starting iOS $phase"
+    bash ios/scripts/ci.sh "$phase" >>"$log" 2>&1 || status=$?
+    if [[ "$status" != 0 ]]; then
+      echo "::error::iOS $phase failed."
+      break
+    fi
+    echo "Passed iOS $phase"
+  done
+  report="$GOODFOOD_IOS_TOOLS/reports/maestro.xml"
+  if [[ -s "$report" ]]; then
+    python3 -I - "$report" <<'PY' || status=1
+import sys, xml.etree.ElementTree as ET
+cases = ET.parse(sys.argv[1]).findall(".//testcase")
+failed = [n for n, c in enumerate(cases, 1) if any(c.find(t) is not None for t in ("failure", "error", "skipped"))]
+print("Simulator journeys", len(cases), "unsuccessful indices", failed)
+sys.exit(1 if failed or not cases else 0)
+PY
+  else
+    status=1
+  fi
+  if [[ "$status" == 0 ]]; then exit 0; fi
+  for reason in 'checksum mismatch' 'resolving the app' 'differ from Package.resolved' 'mock server stopped' 'mock server did not start' 'Maestro wrote no flow results' 'Assertion is false' 'Element not found' 'UnsupportedClassVersionError' 'Could not find or load main class' 'curl: (22)' 'command not found'; do
+    if grep -Fqi "$reason" "$log"; then echo "::error::$reason"; fi
+  done
+else
+  bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
+fi
 result="$GOODFOOD_IOS_TOOLS/reports/tests.xcresult"
-if [[ -d "$result" ]]; then
+if [[ "${APP_SMOKE:-false}" == true ]]; then
+  : # App builds use the Maestro report instead of the package result bundle.
+elif [[ -d "$result" ]]; then
   if [[ "$task" == record-snapshots ]]; then
     if xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
       python3 -I -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("totalTestCount", 0) > 0 else 1)'; then

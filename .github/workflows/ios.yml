@@ -3,6 +3,10 @@ name: Test iOS package
 on:
   workflow_dispatch:
     inputs:
+      app_smoke:
+        description: Build the mock app and run Maestro smoke journeys instead of package tests
+        type: boolean
+        default: false
       review_snapshots:
         description: Record simulator images on a separate private review branch
         type: boolean
@@ -32,6 +36,7 @@ jobs:
       - name: Build and test on the simulator
         env:
           REVIEW_SNAPSHOTS: ${{ inputs.review_snapshots }}
+          APP_SMOKE: ${{ inputs.app_smoke }}
         run: bash scripts/ios-test.sh
       - name: Save candidate snapshots for private review
         if: ${{ success() && inputs.review_snapshots }}
