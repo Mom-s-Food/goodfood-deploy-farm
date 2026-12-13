@@ -12,6 +12,8 @@ if [[ ! -d "$DEVELOPER_DIR" ]]; then
   exit 1
 fi
 xcodebuild -version
+printf 'Source digest '
+printf %s "$(git rev-parse HEAD)" | shasum -a 256 | cut -d' ' -f1
 export GOODFOOD_IOS_TOOLS="$RUNNER_TEMP/ios-tools"
 log="$RUNNER_TEMP/ios-package.log"
 status=0
@@ -27,6 +29,27 @@ if [[ -d "$result" ]]; then
     echo "Recording is for review only. Run the test workflow separately for verification."
     exit "$status"
   fi
+  xcrun xcresulttool get test-results tests --path "$result" 2>/dev/null |
+    python3 -I -c '
+import hashlib, json, pathlib, re, sys
+def walk(nodes):
+    for node in nodes:
+        yield node
+        yield from walk(node.get("children", []))
+targets = set()
+for source in pathlib.Path("ios/Packages/GoodFoodKit/Tests").rglob("*.swift"):
+    targets.update(re.findall(r"\.covers\(\"PRIV-02\.2\"\)\)\s+func (\w+)", source.read_text(encoding="utf-8")))
+passed = set()
+for node in walk(json.load(sys.stdin).get("testNodes", [])):
+    if node.get("nodeType") != "Test Case":
+        continue
+    name = node.get("nodeIdentifier", "").split("/")[-1].split("(")[0]
+    if node.get("result") == "Passed" and name in targets:
+        passed.add(name)
+    if node.get("result") == "Failed":
+        print("Failed case", hashlib.sha256(name.encode()).hexdigest()[:12])
+print("Policy checks", len(passed), "of", len(targets))
+' || status=1
   xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
     python3 -I -c '
 import hashlib, json, sys
