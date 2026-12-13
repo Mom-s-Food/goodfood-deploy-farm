@@ -34,17 +34,35 @@ if [[ "${APP_SMOKE:-false}" == true ]]; then
   report="$GOODFOOD_IOS_TOOLS/reports/maestro.xml"
   if [[ -s "$report" ]]; then
     python3 -I - "$report" <<'PY' || status=1
-import sys, xml.etree.ElementTree as ET
+import json, pathlib, sys, xml.etree.ElementTree as ET
 cases = ET.parse(sys.argv[1]).findall(".//testcase")
 failed = [n for n, c in enumerate(cases, 1) if any(c.find(t) is not None for t in ("failure", "error", "skipped"))]
 print("Simulator journeys", len(cases), "unsuccessful indices", failed)
+flows = sorted(pathlib.Path("tests/mobile-e2e/ios").glob("*.yaml"))
+for n in failed:
+    case = cases[n-1]
+    for idx, flow in enumerate(flows, 1):
+        if flow.stem != case.get("name"):
+            continue
+        print("Failed flow", idx)
+        message = ET.tostring(case, encoding="unicode")
+        for line, text in enumerate(flow.read_text(encoding="utf-8").splitlines(), 1):
+            value = text.strip().split('"')
+            if len(value) == 3 and len(value[1]) > 4 and value[1] in message:
+                print("Matching selector line", line)
+for path in pathlib.Path(sys.argv[1]).parent.glob("maestro/**/commands*.json"):
+    for idx, flow in enumerate(flows, 1):
+        if flow.stem in path.name:
+            for n, entry in enumerate(json.loads(path.read_bytes()), 1):
+                if entry.get("metadata", {}).get("status") == "FAILED":
+                    print("Failed flow and command", idx, n)
 sys.exit(1 if failed or not cases else 0)
 PY
   else
     status=1
   fi
   if [[ "$status" == 0 ]]; then exit 0; fi
-  for reason in 'checksum mismatch' 'resolving the app' 'differ from Package.resolved' 'mock server stopped' 'mock server did not start' 'Maestro wrote no flow results' 'Assertion is false' 'Element not found' 'UnsupportedClassVersionError' 'Could not find or load main class' 'curl: (22)' 'command not found'; do
+  for reason in 'checksum mismatch' 'resolving the app' 'mock server stopped' 'mock server did not start' 'Maestro wrote no flow results' 'Assertion is false' 'Element not found' 'UnsupportedClassVersionError' 'Could not find or load main class' 'curl: (22)' 'command not found'; do
     if grep -Fqi "$reason" "$log"; then echo "::error::$reason"; fi
   done
 else
