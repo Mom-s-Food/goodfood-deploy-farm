@@ -14,6 +14,7 @@ if [[ "$phase" == checkout ]]; then
   REQUIRE_DIGEST=true bash scripts/source-digest.sh verify
 else
   cd "$source_dir"
-  bash scripts/ci/farm-main.sh "$phase"
+  # Report only a line number in the checked-in driver, never its command or log.
+  bash -c 'trap '\''echo "Driver line $LINENO failed." >&3'\'' ERR; source "$0" "$@"' scripts/ci/farm-main.sh "$phase"
 fi
 echo "Passed $phase." >&3
