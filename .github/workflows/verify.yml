@@ -25,10 +25,11 @@ jobs:
   check:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 27
+    timeout-minutes: 37
     environment: staging
     outputs:
       deadline: ${{ steps.clock.outputs.deadline }}
+      minutes: ${{ steps.budget.outputs.minutes }}
       digest: ${{ steps.select.outputs.digest }}
       changed: ${{ steps.previous.outputs.cache-hit != 'true' }}
     env:
@@ -126,6 +127,12 @@ jobs:
           GOODFOOD_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55432/postgres?sslmode=disable
           RUST_TEST_THREADS: "2"
         run: bash scripts/check-main.sh regression
+      - id: budget
+        name: Allocate remaining time to staging
+        if: steps.previous.outputs.cache-hit != 'true'
+        env:
+          FARM_DEADLINE: ${{ steps.clock.outputs.deadline }}
+        run: python3 scripts/rollout_budget.py >> "$GITHUB_OUTPUT"
   deploy:
     needs: check
     if: needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.deploy)
@@ -133,6 +140,6 @@ jobs:
     secrets:
       PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
     with:
-      minutes: 17
+      minutes: ${{ fromJSON(needs.check.outputs.minutes) }}
       deadline: ${{ needs.check.outputs.deadline }}
       source_digest: ${{ needs.check.outputs.digest }}

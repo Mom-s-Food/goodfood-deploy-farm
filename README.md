@@ -9,10 +9,11 @@ triggers verify staging after checks pass and skip a previously verified pair of
 revisions. A cache eviction causes a fresh check. Manual runs always recheck.
 The cache contains only a public helper file, never private build outputs.
 
-The first runner has 27 minutes for repository checks, offline tests and
+The first runner has up to 37 minutes for repository checks, offline tests and
 database regressions. These run in order and reuse the same local Cargo build.
-The ARM64 staging job has 17 minutes and observes the original 45-minute
-deadline across runner handoff. A failed check prevents publication. The farm
+The ARM64 staging job receives the remaining whole minutes under the original
+45-minute deadline, reserving one minute for runner handoff. Deployment commands
+also enforce the original deadline after queue delays. A failed check prevents publication. The farm
 records success only after the staging health check passes. Automatic runs
 never call paid AI evaluations or deploy to production.
 

@@ -1,6 +1,7 @@
 """Check the public farm's concurrency, time and staging gates offline."""
 from pathlib import Path
 import yaml
+from rollout_budget import rollout_minutes
 
 workflows = {
     path.stem: yaml.load(path.read_text(), Loader=yaml.BaseLoader)
@@ -44,8 +45,25 @@ assert check["outputs"]["deadline"] == "${{ steps.clock.outputs.deadline }}"
 assert workflows["deploy"]["jobs"]["deploy"]["env"]["FARM_DEADLINE"] == "${{ inputs.deadline }}"
 assert "minutes" not in workflows["deploy"]["on"]["workflow_dispatch"]["inputs"]
 assert deploy["with"]["source_digest"] == "${{ needs.check.outputs.digest }}"
-assert int(check["timeout-minutes"]) + int(deploy["with"]["minutes"]) <= 45
+assert int(check["timeout-minutes"]) == 37
+assert deploy["with"]["minutes"] == "${{ fromJSON(needs.check.outputs.minutes) }}"
+assert check["outputs"]["minutes"] == "${{ steps.budget.outputs.minutes }}"
 steps = check["steps"]
+assert steps[0]["id"] == "clock" and "date +%s) + 45 * 60" in steps[0]["run"]
+assert steps[-1]["id"] == "budget"
+assert steps[-1]["env"]["FARM_DEADLINE"] == "${{ steps.clock.outputs.deadline }}"
+assert steps[-1]["run"] == 'python3 scripts/rollout_budget.py >> "$GITHUB_OUTPUT"'
+assert rollout_minutes(45 * 60, 22 * 60) == 22
+assert rollout_minutes(45 * 60, 31 * 60 + 1) == 12
+for elapsed in range(37 * 60 + 1):
+    minutes = rollout_minutes(45 * 60, elapsed)
+    assert 1 <= minutes <= 44 and elapsed + minutes * 60 + 60 <= 45 * 60
+for remaining in (-60, 0, 119, 2701):
+    try:
+        rollout_minutes(5000, 5000 - remaining)
+    except ValueError:
+        continue
+    raise AssertionError("accepted an invalid or exhausted deadline")
 lookup = next(s for s in steps if s.get("id") == "previous")
 assert lookup["if"] == automatic
 assert lookup["with"]["lookup-only"] == "true"
