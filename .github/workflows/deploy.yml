@@ -2,6 +2,9 @@ name: Deploy backend
 
 on:
   workflow_call:
+    secrets:
+      PRIVATE_REPO_PAT:
+        required: true
     inputs:
       source_digest:
         type: string

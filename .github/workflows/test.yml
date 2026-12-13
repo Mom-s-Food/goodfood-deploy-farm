@@ -2,6 +2,9 @@ name: Test backend
 
 on:
   workflow_call:
+    secrets:
+      PRIVATE_REPO_PAT:
+        required: true
     inputs:
       suite:
         required: true
@@ -35,6 +38,7 @@ concurrency:
 
 jobs:
   regression:
+    name: Backend ${{ inputs.suite }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: staging

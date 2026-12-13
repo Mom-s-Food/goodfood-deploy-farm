@@ -32,12 +32,16 @@ jobs:
   unit:
     needs: source
     uses: ./.github/workflows/test.yml
+    secrets:
+      PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
     with:
       suite: unit
       source_digest: ${{ needs.source.outputs.digest }}
   regression:
     needs: source
     uses: ./.github/workflows/test.yml
+    secrets:
+      PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
     with:
       suite: regression
       source_digest: ${{ needs.source.outputs.digest }}
@@ -45,5 +49,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.deploy
     needs: [source, unit, regression]
     uses: ./.github/workflows/deploy.yml
+    secrets:
+      PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
     with:
       source_digest: ${{ needs.source.outputs.digest }}
