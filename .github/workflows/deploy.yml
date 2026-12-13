@@ -1,8 +1,23 @@
 name: Deploy backend
 
 on:
+  workflow_call:
+    inputs:
+      source_digest:
+        type: string
+        required: true
+      require_digest:
+        type: boolean
+        default: true
+      validate_only:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
+      source_digest:
+        description: Optional SHA-256 of the tested private main commit ID
+        required: false
+        type: string
       validate_only:
         description: Validate the runner and backend inputs without deploying
         type: boolean
@@ -35,6 +50,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
+      - name: Verify requested revision before publishing
+        env:
+          EXPECTED_DIGEST: ${{ inputs.source_digest }}
+          REQUIRE_DIGEST: ${{ inputs.require_digest }}
+        run: bash scripts/source-digest.sh verify
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         if: steps.source.outputs.deploy == 'true' || inputs.validate_only
       - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1

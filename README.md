@@ -1,5 +1,21 @@
 # Good Food backend deploy
 
+## Test and deploy one revision
+
+Run [Verify backend main](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/verify.yml) on the farm's main branch. It reads the private main tip once and starts both backend suites. Each runner verifies the same revision before running tests. The optional staging job waits for both suites, then checks the revision again before publishing. If main advances, rerun verification. The existing publication check also prevents updating staging pins if main moves during the build.
+
+```sh
+# Run the tests only
+gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main
+
+# Run tests and deploy the verified revision to staging
+gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f deploy=true
+```
+
+This manual path works independently of private Actions. It does not enable paid AI calls or production releases. It covers the offline backend unit lane and the staging regression suites. Private CI has additional checks.
+
+## Individual workflows
+
 Automated tests can pass `-f source_digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"` from the private checkout. The workflow verifies the selected main tip before running tests. A newer push makes an older request fail the check. This input cannot select another branch or commit. Manual runs can omit it to test the latest main. Unit and regression runs have separate queues.
 
 For the database-free T1 lane, run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f suite=unit`. The default regression lane uses PostgreSQL. Neither lane deploys the application.

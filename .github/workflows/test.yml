@@ -1,6 +1,17 @@
 name: Test backend
 
 on:
+  workflow_call:
+    inputs:
+      suite:
+        required: true
+        type: string
+      source_digest:
+        required: true
+        type: string
+      require_digest:
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       suite:
@@ -37,17 +48,14 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - name: Verify requested revision
-        if: inputs.source_digest != ''
         env:
           EXPECTED_DIGEST: ${{ inputs.source_digest }}
+          REQUIRE_DIGEST: ${{ inputs.require_digest }}
+          SUITE: ${{ inputs.suite }}
         run: |
           set -euo pipefail
-          revision="$(git -C "$RUNNER_TEMP/goodfood/source" rev-parse --verify HEAD)"
-          actual="$(printf %s "$revision" | sha256sum | cut -d' ' -f1)"
-          if [[ ! "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ || "$actual" != "$EXPECTED_DIGEST" ]]; then
-            echo "::error::The selected main revision does not match the request. Dispatch from current main."
-            exit 1
-          fi
+          [[ "$SUITE" == regression || "$SUITE" == unit ]] || exit 1
+          bash scripts/source-digest.sh verify
       - name: Start disposable PostgreSQL
         if: inputs.suite == 'regression'
         run: |

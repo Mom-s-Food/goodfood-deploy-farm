@@ -1,0 +1,49 @@
+name: Verify backend main
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy this revision to staging after both suites pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: staging
+    outputs:
+      digest: ${{ steps.select.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test revision checks without credentials
+        run: bash scripts/source-digest-test.sh
+      - id: select
+        name: Identify current private main
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/source-digest.sh select
+  unit:
+    needs: source
+    uses: ./.github/workflows/test.yml
+    with:
+      suite: unit
+      source_digest: ${{ needs.source.outputs.digest }}
+  regression:
+    needs: source
+    uses: ./.github/workflows/test.yml
+    with:
+      suite: regression
+      source_digest: ${{ needs.source.outputs.digest }}
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    needs: [source, unit, regression]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      source_digest: ${{ needs.source.outputs.digest }}
