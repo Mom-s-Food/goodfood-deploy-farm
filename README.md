@@ -24,11 +24,11 @@ gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main
 gh workflow run verify.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f deploy=true
 ```
 
-This manual path works independently of private Actions. It does not enable paid AI calls or production releases. It covers the offline backend unit lane and the staging regression suites. Private CI has additional checks.
+The same workflow handles manual and hourly verification. It runs the repository safeguards, contract checks, infrastructure validation, Helm and GitOps checks, offline unit suite, tooling checks and database regressions. Manual verification leaves staging unchanged unless deployment is selected.
 
 ## Individual workflows
 
-Automated tests can pass `-f source_digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"` from the private checkout. The workflow verifies the selected main tip before running tests. A newer push makes an older request fail the check. This input cannot select another branch or commit. Manual runs can omit it to test the latest main. Unit and regression runs have separate queues.
+Targeted tests can pass `-f source_digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"` from the private checkout. The workflow verifies the selected main tip before running tests. A newer push makes an older request fail the check. This input cannot select another branch or commit. Manual runs can omit it to test the latest main. Both suites share the farm queue.
 
 For the database-free T1 lane, run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main -f suite=unit`. The default regression lane uses PostgreSQL. Neither lane deploys the application.
 

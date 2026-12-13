@@ -63,7 +63,8 @@ select_source() {
      deployed="$(printf '%s\n' "$message" | git interpret-trailers --parse | sed -n 's/^Source-Commit: //p')" &&
      [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] &&
      (git cat-file -e "$deployed^{commit}" || git_authenticated fetch --quiet --depth=1 origin "$deployed") &&
-     git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' ":(exclude)$release"; then
+     git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' \
+       ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/farm-dispatch.yml' ":(exclude)$release"; then
     printf '%s\n' "$deployed" > "$state/commit"
     echo 'verify=true' >> "$GITHUB_OUTPUT"
     echo "The backend inputs match the pinned release. Checking staging." >&3

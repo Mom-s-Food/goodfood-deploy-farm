@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Redirect the production clone URL to a throwaway local Git remote.
+set -euo pipefail
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+repo="$tmp/remote"
+git init -qb main "$repo"
+commit() {
+  git -C "$repo" add .
+  git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit -qm "$1"
+}
+mkdir -p "$repo/infra/deploy/staging" "$repo/.github/workflows"
+echo initial > "$repo/service"
+commit first
+export SOURCE
+SOURCE="$(git -C "$repo" rev-parse HEAD)"
+echo pins > "$repo/infra/deploy/staging/release.yaml"
+commit $'publish\n\nSource-Commit: '"$SOURCE"
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$repo.insteadOf"
+export GIT_CONFIG_VALUE_0=https://github.com/Mom-s-Food/goodfood-main.git
+export GIT_ALLOW_PROTOCOL=file GH_TOKEN=synthetic
+gh() { printf 'publish\n\nSource-Commit: %s\n' "$SOURCE"; }
+export -f gh
+check() {
+  export RUNNER_TEMP="$tmp/$1" GITHUB_OUTPUT="$tmp/$1.out"
+  bash scripts/deploy.sh select
+  grep -qx "$2=true" "$GITHUB_OUTPUT"
+}
+check pins verify
+echo checks > "$repo/.github/workflows/ci.yml"
+echo dispatch > "$repo/.github/workflows/farm-dispatch.yml"
+commit workflows
+check workflows verify
+echo changed > "$repo/service"
+commit backend
+check backend deploy
+if FARM_DEADLINE=1000000000 bash scripts/deploy.sh select >"$tmp/log"; then exit 1; else test "$?" = 124; fi
+echo "Rollout selection and expiry checks passed."

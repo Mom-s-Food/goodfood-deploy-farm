@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/goodfood/source/backend"
           digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"
-          [[ "$digest" == 5d4b484aa732239f47ba89fc5e8c0b85aa8f35731f66825789129d596cf00fca ]] || {
+          [[ "$digest" == 6b1b2216b9e711a4e06a5bfe222bfd34eb0aca2044070aeab54732b69767932b ]] || {
             echo "::error::Review the new source revision before updating the digest."
             exit 1
           }

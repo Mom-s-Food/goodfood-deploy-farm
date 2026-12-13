@@ -93,7 +93,7 @@ jobs:
         run: bash scripts/deploy.sh verify
       - name: Remember successful checks and staging health
         if: github.workflow == 'Verify backend main' && steps.health.outcome == 'success'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: scripts/source-digest.sh
           key: staged-${{ github.sha }}-${{ steps.rollout.outputs.pin_digest || inputs.source_digest }}
