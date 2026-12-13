@@ -15,9 +15,18 @@ xcodebuild -version
 export GOODFOOD_IOS_TOOLS="$RUNNER_TEMP/ios-tools"
 log="$RUNNER_TEMP/ios-package.log"
 status=0
-bash ios/scripts/ci.sh test >"$log" 2>&1 || status=$?
+task=test
+if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi
+bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
 result="$GOODFOOD_IOS_TOOLS/reports/tests.xcresult"
 if [[ -d "$result" ]]; then
+  if [[ "$task" == record-snapshots ]]; then
+    xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
+      python3 -I -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("totalTestCount", 0) > 0 else 1)'
+    touch "$RUNNER_TEMP/ios-review-ready"
+    echo "Recording is for review only. Run the test workflow separately for verification."
+    exit "$status"
+  fi
   xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
     python3 -I -c '
 import hashlib, json, sys

@@ -2,6 +2,11 @@ name: Test iOS package
 
 on:
   workflow_dispatch:
+    inputs:
+      review_snapshots:
+        description: Record simulator images on a separate private review branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,4 +30,11 @@ jobs:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - name: Build and test on the simulator
+        env:
+          REVIEW_SNAPSHOTS: ${{ inputs.review_snapshots }}
         run: bash scripts/ios-test.sh
+      - name: Save candidate snapshots for private review
+        if: ${{ !cancelled() && inputs.review_snapshots }}
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: bash scripts/ios-review.sh
