@@ -38,4 +38,5 @@ publish = workflows["deploy"]["jobs"]["deploy"]["steps"]
 assert publish[-2]["run"].endswith("deploy.sh verify")
 assert publish[-1]["uses"].startswith("actions/cache/save@")
 assert "steps.health.outcome == 'success'" in publish[-1]["if"]
+assert "steps.rollout.outputs.pin_digest || inputs.source_digest" in publish[-1]["with"]["key"]
 print("Serial workflow and deployment gates passed.")

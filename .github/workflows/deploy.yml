@@ -96,4 +96,4 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: scripts/source-digest.sh
-          key: staged-${{ github.sha }}-${{ inputs.source_digest }}
+          key: staged-${{ github.sha }}-${{ steps.rollout.outputs.pin_digest || inputs.source_digest }}

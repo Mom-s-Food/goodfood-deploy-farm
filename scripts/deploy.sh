@@ -149,6 +149,10 @@ rollout() {
       commit --only -m "deploy(staging): ${commit:0:12} [skip ci]" -m "Source-Commit: $commit" -- "$release"
     # A non-fast-forward push rejects updates if main moved after our check.
     git_authenticated push origin HEAD:refs/heads/main
+    # Only our own verified pin update may stand in for the tested source.
+    local pin_digest
+    pin_digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"
+    printf 'pin_digest=%s\n' "$pin_digest" >> "$GITHUB_OUTPUT"
   fi
   echo 'verify=true' >> "$GITHUB_OUTPUT"
 }
