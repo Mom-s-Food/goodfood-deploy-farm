@@ -23,11 +23,13 @@ bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
 result="$GOODFOOD_IOS_TOOLS/reports/tests.xcresult"
 if [[ -d "$result" ]]; then
   if [[ "$task" == record-snapshots ]]; then
-    xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
-      python3 -I -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("totalTestCount", 0) > 0 else 1)'
-    touch "$RUNNER_TEMP/ios-review-ready"
-    echo "Recording is for review only. Run the test workflow separately for verification."
-    exit "$status"
+    if xcrun xcresulttool get test-results summary --path "$result" 2>/dev/null |
+      python3 -I -c 'import json, sys; sys.exit(0 if json.load(sys.stdin).get("totalTestCount", 0) > 0 else 1)'; then
+      touch "$RUNNER_TEMP/ios-review-ready"
+      echo "Recording is for review only. Run the test workflow separately for verification."
+      exit "$status"
+    fi
+    status=1
   fi
   xcrun xcresulttool get test-results tests --path "$result" 2>/dev/null |
     python3 -I -c '

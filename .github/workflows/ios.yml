@@ -34,7 +34,7 @@ jobs:
           REVIEW_SNAPSHOTS: ${{ inputs.review_snapshots }}
         run: bash scripts/ios-test.sh
       - name: Save candidate snapshots for private review
-        if: ${{ !cancelled() && inputs.review_snapshots }}
+        if: ${{ success() && inputs.review_snapshots }}
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/ios-review.sh
