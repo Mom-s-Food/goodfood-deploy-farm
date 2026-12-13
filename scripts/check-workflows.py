@@ -8,7 +8,15 @@ workflows = {
 }
 for name, workflow in workflows.items():
     lock = workflow["concurrency"]
-    assert "goodfood-farm" in lock["group"], name
+    # Only a rollout called by verify can use a nested lock. Its caller still
+    # owns the farm slot. All standalone dispatches must share the exact key.
+    expected_group = "goodfood-farm"
+    if name == "deploy":
+        expected_group = (
+            "${{ github.workflow == '" + workflows["verify"]["name"]
+            + "' && 'goodfood-farm-rollout' || 'goodfood-farm' }}"
+        )
+    assert lock["group"] == expected_group, name
     assert lock["cancel-in-progress"] == "false", name
     for job in workflow["jobs"].values():
         if "runs-on" in job:
@@ -18,16 +26,21 @@ for name, workflow in workflows.items():
             ), name
 
 verify = workflows["verify"]
-assert verify["on"]["schedule"] == [{"cron": "17 * * * *"}]
+assert verify["on"]["schedule"] == [{"cron": "24 * * * *"}]
 jobs = verify["jobs"]
 assert list(jobs) == ["check", "deploy"]
 check, deploy = jobs.values()
 assert deploy["needs"] == "check"
-assert "needs.check.outputs.changed == 'true'" in deploy["if"]
+assert deploy["if"] == "needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || inputs.deploy)"
+assert deploy["with"]["deadline"] == "${{ needs.check.outputs.deadline }}"
+assert check["outputs"]["deadline"] == "${{ steps.clock.outputs.deadline }}"
+assert workflows["deploy"]["jobs"]["deploy"]["env"]["FARM_DEADLINE"] == "${{ inputs.deadline }}"
+assert "minutes" not in workflows["deploy"]["on"]["workflow_dispatch"]["inputs"]
 assert deploy["with"]["source_digest"] == "${{ needs.check.outputs.digest }}"
 assert int(check["timeout-minutes"]) + int(deploy["with"]["minutes"]) <= 45
 steps = check["steps"]
 lookup = next(s for s in steps if s.get("id") == "previous")
+assert lookup["if"] == "github.event_name == 'schedule'"
 assert lookup["with"]["lookup-only"] == "true"
 assert "github.sha" in lookup["with"]["key"] and "outputs.digest" in lookup["with"]["key"]
 phases = [s["run"].split()[-1] for s in steps if s.get("run","").startswith("bash scripts/check-main.sh ")]

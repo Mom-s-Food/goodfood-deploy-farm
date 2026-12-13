@@ -1,6 +1,6 @@
 # Good Food backend deploy
 
-All workflows share one farm slot. Main is checked at minute 17 each hour (UTC).
+All workflows share one farm slot. Main is scheduled for minute 24 each hour (UTC).
 The scheduled poll skips a previously verified pair of application and farm
 revisions. A cache eviction causes a fresh check. Manual runs always recheck.
 The cache contains only a public helper file, never private build outputs.
