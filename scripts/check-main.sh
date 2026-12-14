@@ -5,7 +5,18 @@ phase="${1:?}"
 source_dir="$RUNNER_TEMP/goodfood/source"
 exec 3>&1
 exec >"$RUNNER_TEMP/check-main.log" 2>&1
-trap 'echo "::error::Main checks failed in $phase." >&3' ERR
+report_failure() {
+  local target
+  if [[ "$phase" == unit ]]; then
+    # Only report an ordinal from the test driver. Never forward a log line.
+    target="$(sed -nE 's/^T1 target ([1-9][0-9]{0,2}) failed$/\1/p' "$RUNNER_TEMP/check-main.log" | head -n 1 || true)"
+    if [[ "$target" =~ ^[1-9][0-9]{0,2}$ ]]; then
+      printf 'Unit target %d failed.\n' "$target" >&3
+    fi
+  fi
+  echo "::error::Main checks failed in $phase." >&3
+}
+trap report_failure ERR
 if [[ "$phase" == checkout ]]; then
   mkdir -p "$RUNNER_TEMP/goodfood"
   GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
