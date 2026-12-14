@@ -9,6 +9,11 @@ triggers verify staging after checks pass and skip a previously verified pair of
 revisions. A cache eviction causes a fresh check. Manual runs always recheck.
 The cache contains only a public helper file, never private build outputs.
 
+Changes confined to standalone tests, CI checks, mobile apps or documentation
+still run verification. The deployment step checks staging against its pinned
+source and skips publishing images and charts. Any backend change since that
+source still triggers a build, even when the latest commit changes only tests.
+
 The first runner has up to 37 minutes for repository checks, offline tests and
 database regressions. These run in order and reuse the same local Cargo build.
 The ARM64 staging job receives the remaining whole minutes under the original

@@ -38,6 +38,14 @@ echo dispatch > "$repo/.github/workflows/farm-dispatch.yml"
 commit workflows
 check workflows verify
 if bash scripts/luna-revision.sh; then exit 1; fi
+mkdir -p "$repo/tests/api-e2e" "$repo/scripts/ci"
+echo test > "$repo/tests/api-e2e/journey.rs"
+echo validation > "$repo/scripts/ci/check.sh"
+commit checks
+check checks verify
+test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+if bash scripts/luna-revision.sh; then exit 1; fi
+echo another >> "$repo/tests/api-e2e/journey.rs"
 echo changed > "$repo/service"
 commit backend
 check backend deploy
@@ -45,5 +53,8 @@ if bash scripts/luna-revision.sh; then exit 1; fi
 parent="$(git -C "$repo" rev-parse HEAD^)"
 REVIEWED_DIGEST="$(printf %s "$parent" | sha256sum | cut -d' ' -f1)"
 if bash scripts/luna-revision.sh; then exit 1; fi
+echo followup >> "$repo/tests/api-e2e/journey.rs"
+commit followup
+check followup deploy
 if FARM_DEADLINE=1000000000 bash scripts/deploy.sh select >"$tmp/log"; then exit 1; else test "$?" = 124; fi
 echo "Rollout selection and expiry checks passed."

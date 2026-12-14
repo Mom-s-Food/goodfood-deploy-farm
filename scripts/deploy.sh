@@ -56,14 +56,15 @@ select_source() {
     return
   fi
 
-  # A docs-only or mobile-only change needs no new images. Compare against
-  # the source of the current pins, not just against the previous commit.
+  # The images and chart do not consume the mobile, docs, standalone test
+  # or CI check trees. Compare all changes since the pinned source.
   if message="$(gh api -X GET "repos/$source_repo/commits" -f sha="$commit" -f path="$release" \
        -f per_page=1 --jq '.[0].commit.message // empty')" &&
      deployed="$(printf '%s\n' "$message" | git interpret-trailers --parse | sed -n 's/^Source-Commit: //p')" &&
      [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] &&
      (git cat-file -e "$deployed^{commit}" || git_authenticated fetch --quiet --depth=1 origin "$deployed") &&
      git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' \
+       ':(exclude)tests/' ':(exclude)scripts/ci/' \
        ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/farm-dispatch.yml' ":(exclude)$release"; then
     printf '%s\n' "$deployed" > "$state/commit"
     echo 'verify=true' >> "$GITHUB_OUTPUT"
