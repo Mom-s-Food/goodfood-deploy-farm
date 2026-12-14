@@ -14,6 +14,16 @@ still run verification. The deployment step checks staging against its pinned
 source and skips publishing images and charts. Any backend change since that
 source still triggers a build, even when the latest commit changes only tests.
 
+### Temporary hourly fallback
+
+A local Codex check covers private main changes while native hourly events
+are missing. Run `python -I scripts/hourly_fallback.py` for a read-only check.
+With `--dispatch` it starts the public staging verification workflow only
+when the farm is idle and no successful staging cache entry covers the current
+application revision. Builds and deployments stay on GitHub. The check reports
+`retire` after two distinct successful native scheduled runs since activation.
+The local scheduler needs an awake workstation and an authenticated GitHub CLI.
+
 The first runner has up to 37 minutes for repository checks, offline tests and
 database regressions. These run in order and reuse the same local Cargo build.
 The ARM64 staging job receives the remaining whole minutes under the original
