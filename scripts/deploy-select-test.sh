@@ -27,12 +27,23 @@ check() {
   grep -qx "$2=true" "$GITHUB_OUTPUT"
 }
 check pins verify
+export REVIEWED_DIGEST
+REVIEWED_DIGEST="$(printf %s "$SOURCE" | sha256sum | cut -d' ' -f1)"
+bash scripts/luna-revision.sh
+test "$(git -C "$RUNNER_TEMP/goodfood/source" rev-parse HEAD)" = "$SOURCE"
+bash scripts/luna-revision.sh
+if REVIEWED_DIGEST=invalid bash scripts/luna-revision.sh; then exit 1; fi
 echo checks > "$repo/.github/workflows/ci.yml"
 echo dispatch > "$repo/.github/workflows/farm-dispatch.yml"
 commit workflows
 check workflows verify
+if bash scripts/luna-revision.sh; then exit 1; fi
 echo changed > "$repo/service"
 commit backend
 check backend deploy
+if bash scripts/luna-revision.sh; then exit 1; fi
+parent="$(git -C "$repo" rev-parse HEAD^)"
+REVIEWED_DIGEST="$(printf %s "$parent" | sha256sum | cut -d' ' -f1)"
+if bash scripts/luna-revision.sh; then exit 1; fi
 if FARM_DEADLINE=1000000000 bash scripts/deploy.sh select >"$tmp/log"; then exit 1; else test "$?" = 124; fi
 echo "Rollout selection and expiry checks passed."

@@ -17,6 +17,13 @@ also enforce the original deadline after queue delays. A failed check prevents p
 records success only after the staging health check passes. Automatic runs
 never call paid AI evaluations or deploy to production.
 
+## Luna verification
+
+Luna builds the exact commit reviewed in its workflow. When deployment adds
+a single staging release pin on top of that commit, the verifier checks the
+parent digest, the source trailer and the changed path, then checks out the
+reviewed parent. Any other change requires a new reviewed digest.
+
 ## Test and deploy one revision
 
 Run [Verify backend main](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/verify.yml) on the farm's main branch. It reads the private main tip once and starts both backend suites. Each runner verifies the same revision before running tests. The optional staging job waits for both suites, then checks the revision again before publishing. If main advances, rerun verification. The existing publication check also prevents updating staging pins if main moves during the build.

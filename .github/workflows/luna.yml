@@ -42,16 +42,16 @@ jobs:
         run: bash scripts/deploy.sh select
       - name: Verify reviewed source and validate fixtures offline
         env:
+          REVIEWED_DIGEST: a3cad3eff31bc5ee979ed43e091bdfcae3cf566f678980c5baff7ca987348463
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_INCREMENTAL: "0"
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/goodfood/source/backend"
-          digest="$(printf %s "$(git rev-parse HEAD)" | sha256sum | cut -d' ' -f1)"
-          [[ "$digest" == a7fbf3b88ea732bed582aae4b7486239261df2cba2bc498f919fca8baf069cb9 ]] || {
+          bash scripts/luna-revision.sh || {
             echo "::error::Review the new source revision before updating the digest."
             exit 1
           }
+          cd "$RUNNER_TEMP/goodfood/source/backend"
           cargo build --locked -p goodfood-evals --bin evals >"$RUNNER_TEMP/build.log" 2>&1
           ./target/debug/evals --root ../evals --gate >"$RUNNER_TEMP/offline.log" 2>&1
       - name: Evaluate fixed development cases
