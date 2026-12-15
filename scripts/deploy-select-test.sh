@@ -68,6 +68,16 @@ echo test > "$repo/scripts/lib/test_pins.py"
 commit promotion
 check promotion verify
 test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+mkdir -p "$repo/backend/crates/evals/src"
+echo validator > "$repo/backend/crates/evals/src/cli.rs"
+echo docs > "$repo/backend/crates/evals/README.md"
+commit evaluator
+check evaluator verify
+test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+echo dependencies > "$repo/backend/crates/evals/Cargo.toml"
+commit dependencies
+check dependencies deploy
+git -C "$repo" -c user.name=Test -c user.email=test@example.invalid revert --no-edit HEAD >/dev/null
 mkdir -p "$repo/backend/crates/sample/src"
 echo library > "$repo/backend/crates/sample/src/lib.rs"
 echo more >> "$repo/backend/crates/sample/tests/contract.rs"

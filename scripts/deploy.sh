@@ -68,6 +68,7 @@ select_source() {
        ':(exclude)scripts/deploy/deploy.sh' ':(exclude)scripts/deploy/deploy_test.sh' \
        ':(exclude)scripts/lib/release-pr.sh' ':(exclude)scripts/lib/pins.py' ':(exclude)scripts/lib/test_pins.py' \
        ':(exclude,glob)backend/crates/*/tests/**' ':(exclude)scripts/test/staging-regressions.sh' \
+       ':(exclude)backend/crates/evals/src/' ':(exclude)backend/crates/evals/README.md' \
        ':(exclude)infra/tofu/' ':(exclude)infra/helm/platform/' ':(exclude)scripts/validation/' \
        ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/farm-dispatch.yml' ":(exclude)$release"; then
     printf '%s\n' "$deployed" > "$state/commit"
