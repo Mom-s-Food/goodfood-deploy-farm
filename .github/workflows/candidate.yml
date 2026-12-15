@@ -19,8 +19,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
-    # Existing protected credential scope. This job never runs the staging writer.
-    environment: staging
+    environment: production
     env:
       PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
       EXPECTED_DIGEST: ${{ inputs.source_digest }}

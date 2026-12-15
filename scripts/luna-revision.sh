@@ -13,13 +13,33 @@ if [[ "$(digest "$(git rev-parse HEAD)")" != "$REVIEWED_DIGEST" ]]; then
   parent="$(git rev-parse HEAD^)"
   [[ "$(digest "$parent")" == "$REVIEWED_DIGEST" ]]
   [[ "$(git log -1 --format='%P')" == "$parent" ]]
-  case "$(git diff --name-only HEAD^ HEAD)" in
-    infra/deploy/staging/release.yaml)
-      [[ "$(git log -1 --format='%(trailers:key=Source-Commit,valueonly)')" == "$parent" ]] ;;
-    infra/deploy/prod/release.yaml)
-      [[ "$(git log -1 --format='%(trailers:key=Candidate-Source,valueonly)')" == "$parent" ]] ;;
-    *) exit 1 ;;
-  esac
+  release=infra/deploy/prod/release.yaml
+  [[ "$(git diff --name-only HEAD^ HEAD)" == "$release" ]]
+  [[ -z "$(git diff --summary HEAD^ HEAD)" ]]
+  [[ "$(git log -1 --format='%(trailers:key=Candidate-Source,valueonly)')" == "$parent" ]]
+  # A trailer and path alone cannot distinguish pinning from a config change.
+  python3 -I - "$release" <<'PY'
+import re
+import subprocess
+import sys
+
+def masked(ref):
+    body = subprocess.check_output(["git", "show", ref + ":" + sys.argv[1]])
+    for name, field, value in [
+        (b"chart-version", b"tag", rb"[0-9]+\.[0-9]+\.[0-9]+(?:[+-][0-9A-Za-z.-]+)?"),
+        (b"api-digest", b"digest", rb"sha256:(?!0{64})[0-9a-f]{64}"),
+        (b"worker-digest", b"digest", rb"sha256:(?!0{64})[0-9a-f]{64}"),
+    ]:
+        pattern = (rb"(?m)^( +" + field + rb""":[ \t]+(["']?))""" + value +
+                   rb"(\2[ \t]+# pin:" + name + rb"[ \t]*\r?)$")
+        body, count = re.subn(pattern, rb"\1\3", body)
+        if count != 1:
+            sys.exit(1)
+    return body
+
+if masked("HEAD^") != masked("HEAD"):
+    sys.exit(1)
+PY
   git checkout --quiet --detach "$parent"
 fi
 [[ "$(digest "$(git rev-parse HEAD)")" == "$REVIEWED_DIGEST" ]]

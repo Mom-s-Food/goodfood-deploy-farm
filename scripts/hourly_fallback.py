@@ -1,4 +1,4 @@
-"""Local dispatch fallback. No checkout, build, or deployment runs on this machine."""
+"""Retired local fallback. Manual checks are read-only unless verification is requested."""
 
 import argparse
 import hashlib
@@ -21,10 +21,10 @@ def digest(sha):
     return hashlib.sha256(sha.encode("ascii")).hexdigest()
 
 
-def dispatch(deploy):
+def dispatch():
     subprocess.run([
         "gh", "workflow", "run", "verify.yml", "--repo", FARM,
-        "--ref", "main", "-f", "deploy=true" if deploy else "deploy=false",
+        "--ref", "main",
     ], check=True)
 
 
@@ -37,16 +37,17 @@ def check(allow_dispatch):
     if len({run["id"] for run in scheduled}) >= 2:
         return "retire"
 
+    variables = get(f"{actions}/variables?per_page=100")
+    entries = variables["variables"]
+    settings = [v["value"] for v in entries if v["name"] == "PRODUCTION_CUTOVER"]
+    if variables["total_count"] != len(entries) or settings != ["true"]:
+        return "blocked"
+
     revision = digest(get(f"repos/{APP}/git/ref/heads/main")["object"]["sha"])
     farm = get(f"repos/{FARM}/git/ref/heads/main")["object"]["sha"]
-    variables = get(f"{actions}/variables?per_page=100")
-    if variables["total_count"] != len(variables["variables"]) or not re.fullmatch("[a-f0-9]{40}", farm):
+    if not re.fullmatch("[a-f0-9]{40}", farm):
         return "blocked"
-    setting = next((v["value"] for v in variables["variables"] if v["name"] == "PRODUCTION_CUTOVER"), "")
-    if setting not in ("", "false", "true"):
-        return "blocked"
-    mode = "checked" if setting == "true" else "staged"
-    key = f"{mode}-{farm}-{revision}"
+    key = f"checked-{farm}-{revision}"
     caches = get(f"{actions}/caches?ref=refs/heads/main&key={key}&per_page=100")
     if any(item["key"] == key for item in caches["actions_caches"]):
         return "verified"
@@ -56,11 +57,11 @@ def check(allow_dispatch):
         return "busy"
     if not allow_dispatch:
         return "would-dispatch"
-    dispatch(mode == "staged")
+    dispatch()
     return "dispatched"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dispatch", action="store_true", help="allow public verification and staging")
+    parser.add_argument("--dispatch", action="store_true", help="allow public farm verification only")
     print(check(parser.parse_args().dispatch))

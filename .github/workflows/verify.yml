@@ -8,11 +8,6 @@ on:
       - .github/workflows/luna.yml
       - .github/workflows/verify.yml
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: Deploy this revision to staging after all checks pass
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -25,27 +20,19 @@ jobs:
   check:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 37
-    environment: staging
-    outputs:
-      mode: ${{ steps.policy.outputs.mode }}
-      deadline: ${{ steps.clock.outputs.deadline }}
-      minutes: ${{ steps.budget.outputs.minutes }}
-      digest: ${{ steps.select.outputs.digest }}
-      changed: ${{ steps.previous.outputs.cache-hit != 'true' }}
+    timeout-minutes: 45
+    environment: production
     env:
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
       RUST_MIN_STACK: "16777216"
     steps:
-      - id: clock
-        run: echo "deadline=$(( $(date +%s) + 45 * 60 ))" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - id: policy
-        name: Select verification or staging delivery
+        name: Require production verification mode
         env:
           PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
           REQUEST: check
@@ -138,31 +125,9 @@ jobs:
           GOODFOOD_TEST_DATABASE_URL: postgres://postgres@127.0.0.1:55432/postgres?sslmode=disable
           RUST_TEST_THREADS: "2"
         run: bash scripts/check-main.sh regression
-      - id: budget
-        name: Allocate remaining time to staging
-        if: steps.previous.outputs.cache-hit != 'true' && steps.policy.outputs.mode == 'staged' && (github.event_name != 'workflow_dispatch' || inputs.deploy)
-        env:
-          FARM_DEADLINE: ${{ steps.clock.outputs.deadline }}
-        run: python3 scripts/rollout_budget.py >> "$GITHUB_OUTPUT"
-      - name: Remember successful manual checks for a standalone request
-        if: steps.previous.outputs.cache-hit != 'true' && steps.policy.outputs.mode == 'staged' && github.event_name == 'workflow_dispatch' && !inputs.deploy
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: scripts/source-digest.sh
-          key: tested-${{ github.sha }}-${{ steps.select.outputs.digest }}
-      - name: Remember successful verification while staging is frozen
+      - name: Record the verified source and farm revisions
         if: steps.previous.outputs.cache-hit != 'true' && steps.policy.outputs.mode == 'checked'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: scripts/source-digest.sh
           key: checked-${{ github.sha }}-${{ steps.select.outputs.digest }}
-  deploy:
-    needs: check
-    if: needs.check.outputs.mode == 'staged' && needs.check.outputs.changed == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.deploy)
-    uses: ./.github/workflows/deploy.yml
-    secrets:
-      PRIVATE_REPO_PAT: ${{ secrets.PRIVATE_REPO_PAT }}
-    with:
-      minutes: ${{ fromJSON(needs.check.outputs.minutes) }}
-      deadline: ${{ needs.check.outputs.deadline }}
-      source_digest: ${{ needs.check.outputs.digest }}
