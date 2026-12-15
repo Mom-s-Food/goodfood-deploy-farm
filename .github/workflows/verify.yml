@@ -83,6 +83,7 @@ jobs:
           bash scripts/source-digest-test.sh
           bash scripts/check-main-test.sh
           bash scripts/deploy-select-test.sh
+          bash scripts/candidate-test.sh
           rustup toolchain install stable --profile minimal --no-self-update
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         if: steps.previous.outputs.cache-hit != 'true'

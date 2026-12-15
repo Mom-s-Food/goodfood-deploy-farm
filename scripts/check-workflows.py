@@ -120,4 +120,39 @@ assert publish[-2]["run"].endswith("deploy.sh verify")
 assert publish[-1]["uses"].startswith("actions/cache/save@")
 assert "steps.health.outcome == 'success'" in publish[-1]["if"]
 assert "steps.rollout.outputs.pin_digest || inputs.source_digest" in publish[-1]["with"]["key"]
+candidate = workflows["candidate"]
+assert set(candidate["on"]) == {"workflow_dispatch"}
+assert candidate["on"]["workflow_dispatch"]["inputs"]["source_digest"]["required"] == "true"
+assert candidate["permissions"] == {"contents": "read"}
+assert list(candidate["jobs"]) == ["candidate"]
+job = candidate["jobs"]["candidate"]
+assert job["if"] == "github.ref == 'refs/heads/main' && github.run_attempt == 1"
+assert job["runs-on"] == "ubuntu-24.04-arm"
+assert job["env"] == {
+    "PRODUCTION_CUTOVER": "${{ vars.PRODUCTION_CUTOVER }}",
+    "EXPECTED_DIGEST": "${{ inputs.source_digest }}",
+    "REQUIRE_DIGEST": "true",
+}
+chain = job["steps"]
+assert chain[0]["with"]["persist-credentials"] == "false"
+assert '"$PRODUCTION_CUTOVER" == true' in chain[1]["run"]
+assert "REVIEWED_DIGEST:" in chain[1]["run"] and "git/ref/heads/main" in chain[1]["run"]
+assert chain[2]["id"] == "checked" and chain[2]["uses"] == lookup["uses"]
+assert chain[2]["with"] == {
+    "lookup-only": "true", "path": lookup["with"]["path"],
+    "key": "checked-${{ github.sha }}-${{ inputs.source_digest }}",
+}
+assert chain[3]["if"] == "steps.checked.outputs.cache-hit != 'true'"
+assert chain[3]["run"] == "exit 1"
+assert "bash scripts/candidate-test.sh" in chain[-6]["run"]
+assert any("bash scripts/candidate-test.sh" in step.get("run", "") for step in steps)
+assert [s["run"] for s in chain[-5:]] == [
+    "bash scripts/deploy.sh candidate-select",
+    "bash scripts/source-digest.sh verify",
+    "bash scripts/deploy.sh candidate-validate",
+    "bash scripts/deploy.sh candidate-publish",
+    "bash scripts/deploy.sh candidate-pin",
+]
+assert all("if" not in s and "continue-on-error" not in s for s in chain if s is not chain[3])
+assert [s for s in chain if "secrets." in str(s)] == [chain[-5], chain[-2], chain[-1]]
 print("Serial workflow and deployment gates passed.")

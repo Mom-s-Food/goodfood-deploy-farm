@@ -13,8 +13,13 @@ if [[ "$(digest "$(git rev-parse HEAD)")" != "$REVIEWED_DIGEST" ]]; then
   parent="$(git rev-parse HEAD^)"
   [[ "$(digest "$parent")" == "$REVIEWED_DIGEST" ]]
   [[ "$(git log -1 --format='%P')" == "$parent" ]]
-  [[ "$(git log -1 --format='%(trailers:key=Source-Commit,valueonly)')" == "$parent" ]]
-  [[ "$(git diff --name-only HEAD^ HEAD)" == infra/deploy/staging/release.yaml ]]
+  case "$(git diff --name-only HEAD^ HEAD)" in
+    infra/deploy/staging/release.yaml)
+      [[ "$(git log -1 --format='%(trailers:key=Source-Commit,valueonly)')" == "$parent" ]] ;;
+    infra/deploy/prod/release.yaml)
+      [[ "$(git log -1 --format='%(trailers:key=Candidate-Source,valueonly)')" == "$parent" ]] ;;
+    *) exit 1 ;;
+  esac
   git checkout --quiet --detach "$parent"
 fi
 [[ "$(digest "$(git rev-parse HEAD)")" == "$REVIEWED_DIGEST" ]]

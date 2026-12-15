@@ -102,5 +102,16 @@ if bash scripts/luna-revision.sh; then exit 1; fi
 echo followup >> "$repo/tests/api-e2e/journey.rs"
 commit followup
 check followup deploy
+parent="$(git -C "$repo" rev-parse HEAD)"
+REVIEWED_DIGEST="$(printf %s "$parent" | sha256sum | cut -d' ' -f1)"
+mkdir -p "$repo/infra/deploy/prod"
+echo pins > "$repo/infra/deploy/prod/release.yaml"
+commit $'prepare\n\nCandidate-Source: '"$parent"
+check candidate deploy
+bash scripts/luna-revision.sh
+test "$(git -C "$RUNNER_TEMP/goodfood/source" rev-parse HEAD)" = "$parent"
+git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit --amend -qm $'prepare\n\nSource-Commit: '"$parent"
+check wrong-trailer deploy
+if bash scripts/luna-revision.sh; then exit 1; fi
 if FARM_DEADLINE=1000000000 bash scripts/deploy.sh select >"$tmp/log"; then exit 1; else test "$?" = 124; fi
 echo "Rollout selection and expiry checks passed."

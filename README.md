@@ -42,6 +42,23 @@ Drain queued and running jobs before switching. The setting does not revoke acce
 
 With the freeze enabled, changed main revisions still run the verification suite. The fallback reads the repository variable and requests only verification. It needs repository Variables read access and stops if the variable list is incomplete. Successful checks use a `checked-` cache entry. Staging health uses `staged-`. A successful manual verification with deployment disabled while staging is active saves a separate `tested-` marker. Each key includes the farm revision and exact source digest. Verification markers never count as deployment evidence.
 
+## Suspended production candidate
+
+When the freeze is active, automatic checks still perform verification only.
+To prepare production images without a staging rollout, wait for successful
+verification of the reviewed private main revision on the current farm main.
+Dispatch `candidate.yml` on main with the same 64-character `source_digest`
+as the reviewed source in `luna.yml`. Never enter a private commit ID or credential.
+The manual job shares the farm lock, runs on ARM64 and stops within 45 minutes.
+It requires the exact verification cache entry and checks the private checkout again.
+The historical environment name selects existing credentials only.
+
+The job publishes to the existing registry and can update only the three
+release pins in the suspended production manifest. It cannot activate traffic.
+Check the new private commit and the suspension flag before recording the
+candidate. A missing cache entry requires a new verification. If main moves
+during publication, review the new source before dispatching again.
+
 ## Luna verification
 
 Luna builds the exact commit reviewed in its workflow. When deployment adds

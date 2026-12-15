@@ -81,8 +81,13 @@ select_source() {
 }
 
 validate() {
-  bash scripts/ci/check-deploy-pins.sh --env staging
-  helm lint infra/helm/goodfood
+  if [[ "$phase" == candidate-validate ]]; then
+    bash scripts/ci/check-deploy-pins.sh --env production
+    helm lint infra/helm/goodfood -f infra/helm/goodfood/values-prod.yaml
+  else
+    bash scripts/ci/check-deploy-pins.sh --env staging
+    helm lint infra/helm/goodfood
+  fi
 
   # Bake both targets in a single BuildKit solve so the common Rust build
   # graph is shared. Use the native runner and publish only ARM64.
@@ -185,7 +190,157 @@ verify() {
   fail "Flux did not serve the deployed revision before the staging health check expired."
 }
 
+# This is a separate manual, suspended candidate. Never substitute a previous
+# staging source, invoke rollout(), or poll a live environment from these phases.
+candidate_source() {
+  local helper="$PWD/scripts/source-digest.sh"
+  [[ "${PRODUCTION_CUTOVER:-}" == true && "${EXPECTED_DIGEST:-}" =~ ^[0-9a-f]{64}$ ]] ||
+    fail "A frozen delivery and an exact verified revision are required."
+  release=infra/deploy/prod/release.yaml
+  if [[ "$phase" == candidate-select ]]; then
+    [[ -n "${GH_TOKEN:-}" && ! -e "$state" ]] || fail "Cannot initialize candidate checkout."
+    mkdir -p "$state"
+    git_authenticated clone --quiet --config core.autocrlf=false --single-branch --branch main --depth 1 \
+      "https://github.com/$source_repo.git" "$state/source"
+    git -C "$state/source" rev-parse --verify HEAD > "$state/commit"
+  fi
+  REQUIRE_DIGEST=true bash "$helper" verify
+  cd "$state/source"
+  [[ "$(git rev-parse --verify HEAD)" == "$(cat "$state/commit")" ]] ||
+    fail "The candidate source changed."
+  git status --porcelain --ignored --untracked-files=all > "$state/status"
+  [[ ! -s "$state/status" ]] || fail "The candidate checkout is not clean."
+}
+
+candidate_tip() {
+  local tip
+  [[ -n "${GH_TOKEN:-}" ]] || fail "Missing candidate access."
+  tip="$(gh api "repos/$source_repo/git/ref/heads/main" --jq .object.sha)"
+  [[ "$tip" == "$(cat "$state/commit")" ]] || fail "Private main advanced. Verify the new revision."
+}
+
+# Verify the actual YAML fields as well as a byte-for-byte allowlist of the
+# three pin substitutions. Keep private values and parser errors off stdout.
+candidate_release() (
+  unset GH_TOKEN
+  python3 -I - "$release" "$state" "$1" <<'PY'
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import yaml
+
+path, state = map(Path, sys.argv[1:3])
+mode = sys.argv[3]
+
+def require(ok):
+    if not ok:
+        raise ValueError("Invalid candidate")
+
+def unique(pairs):
+    out = {}
+    for key, value in pairs:
+        require(key not in out)
+        out[key] = value
+    return out
+
+class Strict(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        return unique(self.construct_pairs(node, deep=deep))
+
+def read_json(name):
+    return json.loads((state / name).read_bytes(), object_pairs_hook=unique)
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+require(path.is_file() and not path.is_symlink())
+source = (state / "commit").read_text().strip()
+require(re.fullmatch("[0-9a-f]{40}", source))
+before = git("show", source + ":" + path.as_posix())
+after = path.read_bytes()
+chart, app = yaml.load_all(after, Loader=Strict)
+require(chart["kind"] == "OCIRepository" and chart["metadata"]["name"] == "goodfood-chart")
+require(app["kind"] == "HelmRelease" and app["metadata"]["name"] == "goodfood")
+require(app["spec"]["suspend"] is True)
+values = app["spec"]["values"]
+require(values["environment"] == "production")
+if mode == "before":
+    require(after == before)
+    sys.exit(0)
+
+pins = read_json("pins.json")
+images = read_json("images.json")
+expected = {"chart-version": yaml.load(Path("infra/helm/goodfood/Chart.yaml").read_bytes(), Loader=Strict)["version"]}
+require(chart["spec"]["ref"]["tag"] == expected["chart-version"])
+for kind in ("api", "worker"):
+    digest = images[kind]["containerimage.digest"]
+    require(re.fullmatch("sha256:[0-9a-f]{64}", digest) and digest != "sha256:" + "0"*64)
+    require(values["images"][kind]["digest"] == digest)
+    expected[kind + "-digest"] = digest
+require(pins == expected)
+seen = set()
+def replace(match):
+    name = match["name"]
+    require(name in pins and name not in seen)
+    seen.add(name)
+    return match["prefix"] + pins[name] + match["suffix"]
+
+pattern = r'''(?m)^(?P<prefix> +(?:tag|digest):[ \t]+(?P<quote>["']?))[^"'\s#]+(?P<suffix>(?P=quote)[ \t]+# pin:(?P<name>[\w-]+)[ \t]*\r?)$'''
+allowed = re.sub(pattern, replace, before.decode()).encode()
+require(after == allowed and seen == set(pins))
+if mode == "committed":
+    require(git("rev-parse", "HEAD^").decode().strip() == source)
+    require(git("show", "HEAD:" + path.as_posix()) == allowed)
+    require(git("diff", "--name-only", source, "HEAD").decode().splitlines() == [path.as_posix()])
+    require(not git("diff", "--summary", source, "HEAD"))
+PY
+)
+
+candidate() {
+  candidate_source
+  if [[ "$phase" == candidate-select ]]; then return; fi
+  candidate_release before
+  case "$phase" in
+    candidate-validate)
+      (unset GH_TOKEN; validate)
+      sha256sum "$state/commit" "$state/bake.json" > "$state/validated"
+      ;;
+    candidate-publish)
+      sha256sum --check --strict "$state/validated"
+      candidate_tip
+      publish
+      sha256sum "$state/commit" "$state/images.json" "$state/pins.json" > "$state/published"
+      ;;
+    candidate-pin)
+      sha256sum --check --strict "$state/published"
+      candidate_tip
+      (
+        unset GH_TOKEN
+        python3 -I scripts/lib/pins.py apply "$state/pins.json" "$release"
+        bash scripts/ci/check-deploy-pins.sh --env production
+      )
+      candidate_release applied
+      git status --porcelain --ignored --untracked-files=all > "$state/status"
+      if [[ ! -s "$state/status" ]]; then
+        echo "The suspended candidate is already pinned." >&3
+        return
+      fi
+      [[ "$(cat "$state/status")" == " M $release" ]] || fail "Unexpected candidate changes."
+      git -c user.name='goodfood-deploy-farm[bot]' -c user.email='goodfood-deploy-farm[bot]@users.noreply.github.com' \
+        commit --only -m "deploy(prod): prepare suspended candidate [skip ci]" \
+        -m "Candidate-Source: $(cat "$state/commit")" -- "$release"
+      candidate_release committed
+      candidate_tip
+      git_authenticated push origin HEAD:refs/heads/main
+      echo "Updated only the suspended production candidate pins." >&3
+      ;;
+  esac
+}
+
 case "$phase" in
+  candidate-select|candidate-validate|candidate-publish|candidate-pin) candidate ;;
   select) select_source ;;
   validate|publish|rollout|verify)
     cd "$state/source"
