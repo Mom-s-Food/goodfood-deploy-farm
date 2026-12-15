@@ -65,6 +65,8 @@ select_source() {
      (git cat-file -e "$deployed^{commit}" || git_authenticated fetch --quiet --depth=1 origin "$deployed") &&
      git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' \
        ':(exclude)tests/' ':(exclude)scripts/ci/' \
+       ':(exclude)scripts/deploy/deploy.sh' ':(exclude)scripts/deploy/deploy_test.sh' \
+       ':(exclude)scripts/lib/release-pr.sh' ':(exclude)scripts/lib/pins.py' ':(exclude)scripts/lib/test_pins.py' \
        ':(exclude,glob)backend/crates/*/tests/**' ':(exclude)scripts/test/staging-regressions.sh' \
        ':(exclude)infra/tofu/' ':(exclude)infra/helm/platform/' ':(exclude)scripts/validation/' \
        ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/farm-dispatch.yml' ":(exclude)$release"; then

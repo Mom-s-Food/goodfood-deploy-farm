@@ -59,6 +59,15 @@ echo regression > "$repo/scripts/test/staging-regressions.sh"
 commit integration
 check integration verify
 test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+mkdir -p "$repo/scripts/deploy" "$repo/scripts/lib"
+echo preview > "$repo/scripts/deploy/deploy.sh"
+echo test > "$repo/scripts/deploy/deploy_test.sh"
+echo preview > "$repo/scripts/lib/release-pr.sh"
+echo read > "$repo/scripts/lib/pins.py"
+echo test > "$repo/scripts/lib/test_pins.py"
+commit promotion
+check promotion verify
+test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
 mkdir -p "$repo/backend/crates/sample/src"
 echo library > "$repo/backend/crates/sample/src/lib.rs"
 echo more >> "$repo/backend/crates/sample/tests/contract.rs"
