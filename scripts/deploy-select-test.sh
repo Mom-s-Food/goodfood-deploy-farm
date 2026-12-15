@@ -71,6 +71,7 @@ test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
 mkdir -p "$repo/backend/crates/evals/src"
 echo validator > "$repo/backend/crates/evals/src/cli.rs"
 echo docs > "$repo/backend/crates/evals/README.md"
+echo 'src/example.md -text' > "$repo/backend/crates/evals/.gitattributes"
 commit evaluator
 check evaluator verify
 test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
