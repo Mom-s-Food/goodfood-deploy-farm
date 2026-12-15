@@ -53,6 +53,18 @@ commit operations
 check operations verify
 test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
 if bash scripts/luna-revision.sh; then exit 1; fi
+mkdir -p "$repo/backend/crates/sample/tests" "$repo/scripts/test"
+echo contract > "$repo/backend/crates/sample/tests/contract.rs"
+echo regression > "$repo/scripts/test/staging-regressions.sh"
+commit integration
+check integration verify
+test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+mkdir -p "$repo/backend/crates/sample/src"
+echo library > "$repo/backend/crates/sample/src/lib.rs"
+echo more >> "$repo/backend/crates/sample/tests/contract.rs"
+commit library
+check library deploy
+git -C "$repo" -c user.name=Test -c user.email=test@example.invalid revert --no-edit HEAD >/dev/null
 mkdir -p "$repo/infra/helm/goodfood"
 echo chart > "$repo/infra/helm/goodfood/Chart.yaml"
 commit chart

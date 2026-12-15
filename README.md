@@ -9,8 +9,9 @@ triggers verify staging after checks pass and skip a previously verified pair of
 revisions. A cache eviction causes a fresh check. Manual runs always recheck.
 The cache contains only a public helper file, never private build outputs.
 
-Changes confined to standalone tests, CI and validation scripts, mobile apps,
-documentation, OpenTofu or platform manifests still run verification. The
+Changes confined to standalone tests, crate integration tests, the regression
+runner, CI and validation scripts, mobile apps, documentation, OpenTofu or
+platform manifests still run verification. The
 deployment step checks staging against its pinned source and skips publishing
 images and charts. Backend and application chart changes since the pinned
 source still trigger a build, even when the latest commit changes only tests.
