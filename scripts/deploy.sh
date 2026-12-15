@@ -56,8 +56,8 @@ select_source() {
     return
   fi
 
-  # The images and chart do not consume the mobile, docs, standalone test
-  # or CI check trees. Compare all changes since the pinned source.
+  # Compare every change since the pinned source. Node infrastructure and
+  # offline validation do not enter the images or application Helm package.
   if message="$(gh api -X GET "repos/$source_repo/commits" -f sha="$commit" -f path="$release" \
        -f per_page=1 --jq '.[0].commit.message // empty')" &&
      deployed="$(printf '%s\n' "$message" | git interpret-trailers --parse | sed -n 's/^Source-Commit: //p')" &&
@@ -65,6 +65,7 @@ select_source() {
      (git cat-file -e "$deployed^{commit}" || git_authenticated fetch --quiet --depth=1 origin "$deployed") &&
      git diff --quiet "$deployed" "$commit" -- . ':(exclude)android/' ':(exclude)ios/' ':(exclude)docs/' \
        ':(exclude)tests/' ':(exclude)scripts/ci/' \
+       ':(exclude)infra/tofu/' ':(exclude)infra/helm/platform/' ':(exclude)scripts/validation/' \
        ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/farm-dispatch.yml' ":(exclude)$release"; then
     printf '%s\n' "$deployed" > "$state/commit"
     echo 'verify=true' >> "$GITHUB_OUTPUT"

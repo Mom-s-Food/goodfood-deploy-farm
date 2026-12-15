@@ -45,6 +45,20 @@ commit checks
 check checks verify
 test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
 if bash scripts/luna-revision.sh; then exit 1; fi
+mkdir -p "$repo/infra/tofu" "$repo/infra/helm/platform" "$repo/scripts/validation"
+echo config > "$repo/infra/tofu/main.tf"
+echo config > "$repo/infra/helm/platform/cron.yaml"
+echo check > "$repo/scripts/validation/check.sh"
+commit operations
+check operations verify
+test "$(cat "$RUNNER_TEMP/goodfood/commit")" = "$SOURCE"
+if bash scripts/luna-revision.sh; then exit 1; fi
+mkdir -p "$repo/infra/helm/goodfood"
+echo chart > "$repo/infra/helm/goodfood/Chart.yaml"
+commit chart
+check chart deploy
+git -C "$repo" -c user.name=Test -c user.email=test@example.invalid revert --no-edit HEAD >/dev/null
+check restored verify
 echo another >> "$repo/tests/api-e2e/journey.rs"
 echo changed > "$repo/service"
 commit backend
