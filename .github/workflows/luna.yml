@@ -15,6 +15,11 @@ on:
         description: Compare photo recognition at high reasoning effort
         type: boolean
         default: false
+      photo_version:
+        description: Meal photo prompt (10 for ordinary Luna, 11 for a trial)
+        type: choice
+        options: ["10", "11"]
+        default: "10"
       safety:
         description: Run five chat safety cases instead of photos
         type: boolean
@@ -42,7 +47,7 @@ jobs:
         run: bash scripts/deploy.sh select
       - name: Verify reviewed source and validate fixtures offline
         env:
-          REVIEWED_DIGEST: 634a77a57e449402c99f0ac647e1c3d9f3758fd1aee12f42fef4f8f6ea0a6c5b
+          REVIEWED_DIGEST: 2c8e41e8c6e1d41735fe010ac64071214e270fcc7e11e6040f137d31eb42b7b4
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_INCREMENTAL: "0"
         run: |
@@ -59,6 +64,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
           HIGH_EFFORT: ${{ inputs.high_effort }}
+          PHOTO_VERSION: ${{ inputs.photo_version }}
           SAFETY: ${{ inputs.safety }}
           FULL_DEV: ${{ inputs.full_dev }}
         run: |
@@ -73,6 +79,9 @@ jobs:
           if [[ "$SAFETY" == true ]]; then
             suite=health-safety
             scope=(--parallel 1 --cases hs-0186,hs-0228,hs-0233,hs-0281,hs-0286 --max-cases 5)
+          else
+            [[ "$PHOTO_VERSION" == 10 || "$PHOTO_VERSION" == 11 ]] || exit 1
+            scope+=(--meal-photo-prompt-version "$PHOTO_VERSION")
           fi
           echo "Selected effort: $effort"
           ./target/debug/evals --root ../evals --run --mode live --split dev --suite "$suite" \
@@ -84,4 +93,8 @@ jobs:
         env:
           FULL_DEV: ${{ inputs.full_dev }}
           SAFETY: ${{ inputs.safety }}
-        run: python3 -I scripts/luna-results.py "$RUNNER_TEMP/report.json" "$FULL_DEV" "$SAFETY"
+          PHOTO_VERSION: ${{ inputs.photo_version }}
+          HIGH_EFFORT: ${{ inputs.high_effort }}
+        run: |
+          python3 -I scripts/luna-results.py "$RUNNER_TEMP/report.json" "$FULL_DEV" "$SAFETY" \
+            "$PHOTO_VERSION" "$RUNNER_TEMP/goodfood/source/backend/crates/logging/prompts/meal_photo/versions.txt" "$HIGH_EFFORT"

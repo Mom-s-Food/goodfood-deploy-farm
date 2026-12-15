@@ -71,6 +71,7 @@ jobs:
         run: |
           python -m pip install --quiet pyyaml==6.0.3
           python scripts/check-workflows.py
+          python -I scripts/test_luna_results.py
           bash scripts/source-digest-test.sh
           bash scripts/check-main-test.sh
           bash scripts/deploy-select-test.sh

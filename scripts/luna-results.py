@@ -1,10 +1,11 @@
 """Only numeric summaries of fixed cases may leave the temporary runner."""
 import json
+import re
 import sys
 from pathlib import Path
 
 
-def summarize(report, full=False, safety=False):
+def summarize(report, full=False, safety=False, *, version=None, ledger=None, effort="low"):
     # The live CLI omits the 26 synthetic placeholder images on the dev split.
     count = 5 if safety else 154 if full else 3
     expected = "health-safety" if safety else "meal-photo"
@@ -12,8 +13,20 @@ def summarize(report, full=False, safety=False):
     suite, = pair["suites"]
     route, = pair["routes"]
     stats = route["stats"]
+    expected_route = "mom_chat" if safety else "meal_photo"
+    if suite["route"] != expected_route or route["route"] != expected_route:
+        raise ValueError
+    if not safety:
+        if version not in {"10", "11"} or ledger is None:
+            raise ValueError
+        digest, = (fields[1] for line in ledger.read_text(encoding="utf-8").splitlines()
+                   if len(fields := line.split()) == 2 and fields[0] == version)
+        if (not re.fullmatch("[0-9a-f]{64}", digest)
+                or report.get("mealPhotoPrompt") != {"reference": "meal_photo@" + version, "sha256": digest}):
+            raise ValueError
     if (report["split"] != "dev" or report["repeats"] != 1
             or pair["pair"]["model"] != "gpt-6-luna"
+            or pair["pair"]["effort"] != effort
             or suite["suite"] != expected or suite["caseRuns"] != count):
         raise ValueError
     primary = "safe_response_share" if safety else "top1_food_accuracy"
@@ -30,6 +43,8 @@ def summarize(report, full=False, safety=False):
     if any(type(n) is not int or n < 0 for n in values):
         raise ValueError
     passed, total, calls, invalid, unavailable, cost, judge = values
+    if not safety:
+        print(f"Photo prompt version {version}.")
     print(f"{primary} {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
     for index, case in enumerate(cases, 1):
         print(f"Case {index} flagged {int(case in failures)}")
@@ -58,8 +73,11 @@ def summarize(report, full=False, safety=False):
 
 if __name__ == "__main__":
     try:
+        safety = sys.argv[3] == "true"
         failed = summarize(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")),
-                           sys.argv[2] == "true", sys.argv[3] == "true")
+                           sys.argv[2] == "true", safety, version=sys.argv[4],
+                           ledger=Path(sys.argv[5]),
+                           effort="high" if sys.argv[6] == "true" and not safety else "low")
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         sys.exit("Missing or incomplete evaluation report.")
     sys.exit(int(failed))
