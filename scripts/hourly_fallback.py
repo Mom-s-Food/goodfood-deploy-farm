@@ -21,10 +21,10 @@ def digest(sha):
     return hashlib.sha256(sha.encode("ascii")).hexdigest()
 
 
-def dispatch():
+def dispatch(deploy):
     subprocess.run([
         "gh", "workflow", "run", "verify.yml", "--repo", FARM,
-        "--ref", "main", "-f", "deploy=true",
+        "--ref", "main", "-f", "deploy=true" if deploy else "deploy=false",
     ], check=True)
 
 
@@ -38,10 +38,17 @@ def check(allow_dispatch):
         return "retire"
 
     revision = digest(get(f"repos/{APP}/git/ref/heads/main")["object"]["sha"])
-    # This fallback covers private-only changes. Native triggers handle farm revisions.
-    caches = get(f"{actions}/caches?ref=refs/heads/main&key=staged-&per_page=100")
-    if any(re.fullmatch(r"staged-[a-f0-9]{40}-" + revision, item["key"])
-           for item in caches["actions_caches"]):
+    farm = get(f"repos/{FARM}/git/ref/heads/main")["object"]["sha"]
+    variables = get(f"{actions}/variables?per_page=100")
+    if variables["total_count"] != len(variables["variables"]) or not re.fullmatch("[a-f0-9]{40}", farm):
+        return "blocked"
+    setting = next((v["value"] for v in variables["variables"] if v["name"] == "PRODUCTION_CUTOVER"), "")
+    if setting not in ("", "false", "true"):
+        return "blocked"
+    mode = "checked" if setting == "true" else "staged"
+    key = f"{mode}-{farm}-{revision}"
+    caches = get(f"{actions}/caches?ref=refs/heads/main&key={key}&per_page=100")
+    if any(item["key"] == key for item in caches["actions_caches"]):
         return "verified"
     # The workflow's shared concurrency group remains the final guard against races.
     runs = get(f"{actions}/runs?per_page=100")["workflow_runs"]
@@ -49,7 +56,7 @@ def check(allow_dispatch):
         return "busy"
     if not allow_dispatch:
         return "would-dispatch"
-    dispatch()
+    dispatch(mode == "staged")
     return "dispatched"
 
 

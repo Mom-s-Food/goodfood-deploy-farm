@@ -34,6 +34,14 @@ also enforce the original deadline after queue delays. A failed check prevents p
 records success only after the staging health check passes. Automatic runs
 never call paid AI evaluations or deploy to production.
 
+## Production cutover
+
+The repository Actions variable `PRODUCTION_CUTOVER` controls staging delivery. Leave it unset or use the exact string `false` for the existing schedule and rollout. The exact string `true` freezes staging publication, pin updates and health checks. Every other nonempty value fails closed. Keep this setting at repository scope and avoid environment overrides. The switch never authorizes production delivery.
+
+Drain queued and running jobs before switching. The setting does not revoke access already granted to a runner or change older workflow revisions. Do not rerun older writers during the freeze.
+
+With the freeze enabled, changed main revisions still run the verification suite. The fallback reads the repository variable and requests only verification. It needs repository Variables read access and stops if the variable list is incomplete. Successful checks use a `checked-` cache entry. Staging health uses `staged-`. A successful manual verification with deployment disabled while staging is active saves a separate `tested-` marker. Each key includes the farm revision and exact source digest. Verification markers never count as deployment evidence.
+
 ## Luna verification
 
 Luna builds the exact commit reviewed in its workflow. When deployment adds
@@ -63,11 +71,11 @@ For the database-free T1 lane, run `gh workflow run test.yml --repo Mom-s-Food/g
 
 Run `gh workflow run test.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main` to check the current private main against disposable PostgreSQL before deployment. The [test workflow](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/test.yml) reports numbered suites. Detailed logs stay on the temporary runner. This workflow does not publish images or change staging.
 
-Open [Deploy backend](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/deploy.yml) and choose **Run workflow** on `main` to deploy the current Good Food backend to staging. Runs have a 45-minute limit. Select the validation option to check the runner and backend inputs without deploying.
+Standalone [Deploy backend](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/deploy.yml) runs on `main` default to validation only, with a 45-minute limit. For staging delivery, prefer the verification workflow with deployment enabled. A standalone write requires a successful manual verification without deployment on the same farm and source revisions, its exact `source_digest`, and `validate_only=false`. Verify again if the marker has expired. Standalone writes are blocked during the freeze.
 
 The workflow builds the API and worker together on a native ARM64 runner and publishes the Helm chart when its version changes. It records the immutable image digests in the private GitOps repository, then waits for Flux on OCI staging to serve the selected revision and pass its health checks. When only mobile or documentation files have changed since the current release, it checks staging using the existing images.
 
-From any authenticated coding session or terminal, use GitHub CLI:
+These examples validate inputs only.
 
 ```sh
 gh workflow run deploy.yml --repo Mom-s-Food/goodfood-deploy-farm --ref main
