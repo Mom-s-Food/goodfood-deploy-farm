@@ -12,6 +12,8 @@ echo "private-placeholder"
 echo "T1 target 123 failed"
 echo "T1 target 456 failed private-placeholder"
 echo "T1 target 01234 failed"
+echo "Isolated regression stage 5 failed"
+echo "Isolated regression stage 2 failed private-placeholder"
 echo "::warning::private-placeholder"
 false
 DRIVER
@@ -21,3 +23,4 @@ if result="$(RUNNER_TEMP="$tmp" bash scripts/check-main.sh unit 2>&1)"; then exi
 [[ "$result" != *private-placeholder* && "$result" != *456* && "$result" != *01234* ]]
 if result="$(RUNNER_TEMP="$tmp" bash scripts/check-main.sh regression 2>&1)"; then exit 1; fi
 [[ "$result" != *"Unit target"* && "$result" != *private-placeholder* ]]
+[[ "$result" == *"Isolated regression stage 5 failed."* && "$result" != *"stage 2"* ]]

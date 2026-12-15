@@ -13,6 +13,12 @@ report_failure() {
     if [[ "$target" =~ ^[1-9][0-9]{0,2}$ ]]; then
       printf 'Unit target %d failed.\n' "$target" >&3
     fi
+  elif [[ "$phase" == regression ]]; then
+    # Only a known stage number may leave the private fixture.
+    target="$(sed -nE 's/^Isolated regression stage ([1-6]) failed$/\1/p' "$RUNNER_TEMP/check-main.log" | head -n 1 || true)"
+    if [[ "$target" =~ ^[1-6]$ ]]; then
+      printf 'Isolated regression stage %d failed.\n' "$target" >&3
+    fi
   fi
   echo "::error::Main checks failed in $phase." >&3
 }
