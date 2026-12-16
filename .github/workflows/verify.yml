@@ -114,9 +114,14 @@ jobs:
       - name: Start disposable PostgreSQL
         if: steps.previous.outputs.cache-hit != 'true'
         run: |
-          docker run -d --name regression-pg -p 127.0.0.1:55432:5432 \
+          pg="postgres@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873"
+          if ! docker pull "$pg"; then
+            pg="mirror.gcr.io/library/$pg"
+            docker pull "$pg"
+          fi
+          docker run --pull=never -d --name regression-pg -p 127.0.0.1:55432:5432 \
             -e POSTGRES_HOST_AUTH_METHOD=trust --tmpfs /var/lib/postgresql:rw,size=4g \
-            postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873 \
+            "$pg" \
             -c fsync=off -c synchronous_commit=off -c full_page_writes=off
           timeout 90 bash -c 'until pg_isready -h 127.0.0.1 -p 55432 -U postgres; do sleep 1; done'
       - name: Run regression checks
