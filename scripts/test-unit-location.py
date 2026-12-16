@@ -16,6 +16,12 @@ class UnitIndex(unittest.TestCase):
         self.assertIsNone(locate("ERROR: private\n" + frame.replace("one", "unknown"), self.files))
         self.assertIsNone(locate("FAIL: private\n" + frame + " ::error::private", self.files))
 
+    def test_only_fixed_line_markers_leave_the_runner(self):
+        number = runpy.run_path(str(Path(__file__).with_name("unit-location.py")))["failure_line"]
+        self.assertEqual(number("Unit script line 227 failed\nUnit script line 33 failed"), 227)
+        for invalid in ["0", "011", "10000", "12 failed private", "abc", "4\n::warning::"]:
+            self.assertIsNone(number(f"Unit script line {invalid} failed"))
+
     def test_exact_shell_failure_only(self):
         msg = "error: scripts/test/a_test.sh failed"
         self.assertEqual(locate(msg, self.files), 3)

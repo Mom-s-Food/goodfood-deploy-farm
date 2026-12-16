@@ -4,6 +4,11 @@ import re
 import sys
 
 
+def failure_line(log):
+    match = re.search(r"^Unit script line ([1-9][0-9]{0,3}) failed$", log, re.MULTILINE)
+    return int(match[1]) if match else None
+
+
 def locate(log, files):
     numbers = {name: i for i, name in enumerate(sorted(files), 1)}
     in_tests = False
@@ -36,6 +41,10 @@ if __name__ == "__main__":
     ]
     with Path(sys.argv[2]).open("rb") as log:
         log.seek(max(0, log.seek(0, 2) - 1024 * 1024))
-        index = locate(log.read().decode("utf-8", "replace"), files)
+        text = log.read().decode("utf-8", "replace")
+    index = locate(text, files)
     if index:
         print(f"Unit script {index} failed.")
+        number = failure_line(text)
+        if number:
+            print(f"Unit script line {number} failed.")
