@@ -2,6 +2,7 @@
 # Never emit private command output, file names or commit IDs on this runner.
 set -euo pipefail
 phase="${1:?}"
+farm_scripts="$(cd "$(dirname "$0")" && pwd)"
 source_dir="$RUNNER_TEMP/goodfood/source"
 exec 3>&1
 exec >"$RUNNER_TEMP/check-main.log" 2>&1
@@ -12,6 +13,8 @@ report_failure() {
     target="$(sed -nE 's/^T1 target ([1-9][0-9]{0,2}) failed$/\1/p' "$RUNNER_TEMP/check-main.log" | head -n 1 || true)"
     if [[ "$target" =~ ^[1-9][0-9]{0,2}$ ]]; then
       printf 'Unit target %d failed.\n' "$target" >&3
+    else
+      python -IB "$farm_scripts/unit-location.py" "$source_dir" "$RUNNER_TEMP/check-main.log" >&3 2>/dev/null || true
     fi
   elif [[ "$phase" == regression ]]; then
     # Only a known stage number may leave the private fixture.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+python -IB scripts/test-unit-location.py
 tmp="$(mktemp -d)"
 cleanup() {
   rm -f "$tmp/check-main.log" "$tmp/goodfood/source/scripts/ci/farm-main.sh"
