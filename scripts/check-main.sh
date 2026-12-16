@@ -17,7 +17,11 @@ report_failure() {
       python -IB "$farm_scripts/unit-location.py" "$source_dir" "$RUNNER_TEMP/check-main.log" >&3 2>/dev/null || true
     fi
   elif [[ "$phase" == regression ]]; then
-    # Only a known stage number may leave the private fixture.
+    # Only a bounded suite or stage number may leave the private fixture.
+    target="$(sed -nE 's/^suite ([1-9]|[12][0-9]|30) failed$/\1/p' "$RUNNER_TEMP/check-main.log" | head -n 1 || true)"
+    if [[ "$target" =~ ^([1-9]|[12][0-9]|30)$ ]]; then
+      printf 'Regression suite %d failed.\n' "$target" >&3
+    fi
     target="$(sed -nE 's/^Isolated regression stage ([1-6]) failed$/\1/p' "$RUNNER_TEMP/check-main.log" | head -n 1 || true)"
     if [[ "$target" =~ ^[1-6]$ ]]; then
       printf 'Isolated regression stage %d failed.\n' "$target" >&3
