@@ -174,7 +174,23 @@ def head(repo, pat):
     return obj["object"]["sha"]
 
 
-def verify(kind, pin, basic):
+def reviewed_digest(workflow):
+    lines = [line.split(":", 1)[1].strip() for line in workflow.splitlines()
+             if line.lstrip().startswith("REVIEWED_DIGEST:")]
+    require(len(lines) == 1 and re.fullmatch("[0-9a-f]{64}", lines[0]))
+    return lines[0]
+
+
+def build_revision(config, kind, reviewed):
+    require(config["Entrypoint"] == ["/" + kind])
+    versions = [entry.partition("=")[2] for entry in config["Env"]
+                if entry.partition("=")[0] == "SERVER_VERSION"]
+    require(len(versions) == 1)
+    check_revision(versions[0], reviewed)
+    return versions[0]
+
+
+def verify(kind, pin, basic, reviewed):
     require(kind in ("api", "worker"))
     repo = SOURCE.lower() + "/" + kind
     params = urlencode({"service": REGISTRY, "scope": f"repository:{repo}:pull"})
@@ -192,7 +208,13 @@ def verify(kind, pin, basic):
     cfg = config_descriptor(image)
     data = get(REGISTRY, f"/v2/{repo}/blobs/{cfg['digest']}", auth, "application/octet-stream",
                allow_blob_redirect=True)
-    platform(checked(data, cfg))
+    obj = checked(data, cfg)
+    platform(obj)
+    source = build_revision(obj["config"], kind, reviewed)
+    # A tag alone is mutable. Verify its header and bytes against the exact pin.
+    tagged = get(REGISTRY, f"/v2/{repo}/manifests/{source}", auth, INDEX + ", " + IMAGE,
+                 expected=pin)
+    checked(tagged, {"digest": pin})
 
 
 def main():
@@ -210,10 +232,11 @@ def main():
     username = github("/user", pat)["login"]
     require(re.fullmatch("[a-zA-Z0-9-]+", username))
     basic = "Basic " + base64.b64encode(f"{username}:{pat}".encode()).decode("ascii")
+    reviewed = reviewed_digest(Path(".github/workflows/luna.yml").read_text(encoding="utf8"))
     for kind, pin in images.items():
-        verify(kind, pin, basic)
+        verify(kind, pin, basic, reviewed)
     require(head(SOURCE, pat) == revision and head(FARM, pat) == os.environ["GITHUB_SHA"])
-    print("Verified 2/2 suspended image pins and linux/arm64 configurations.")
+    print("Verified 2/2 suspended pins, linux/arm64 configurations, entrypoints and reviewed source tags.")
 
 
 if __name__ == "__main__":

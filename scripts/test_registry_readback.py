@@ -123,6 +123,29 @@ class Readback(unittest.TestCase):
             self.reject("checked", wire(doc), {**d, "digest": PINS["worker"]})
         self.reject("decode", b'{"os":"windows","os":"linux"}')
 
+    def test_reviewed_build(self):
+        rev = "b" * 40
+        reviewed = hashlib.sha256(rev.encode()).hexdigest()
+        env = ["PATH=/usr/bin", "SERVER_VERSION=" + rev]
+        for role in ("api", "worker"):
+            config = {"Env": env, "Entrypoint": ["/" + role]}
+            self.assertEqual(self.f["build_revision"](config, role, reviewed), rev)
+            for overrides in ({"Env": []}, {"Env": env * 2},
+                              {"Env": ["SERVER_VERSION=" + "c" * 40]},
+                              {"Entrypoint": ["/other"]}, {"Entrypoint": ["/" + role, "extra"]}):
+                self.reject("build_revision", {**config, **overrides}, role, reviewed)
+        for unsafe in ("dev", "../other", rev + "\n", "f" * 41):
+            self.reject("build_revision", {"Env": ["SERVER_VERSION=" + unsafe],
+                        "Entrypoint": ["/api"]}, "api", hashlib.sha256(unsafe.encode()).hexdigest())
+
+    def test_single_reviewed_source(self):
+        key = "a" * 64
+        line = "          REVIEWED_DIGEST: " + key + "\n"
+        self.assertEqual(self.f["reviewed_digest"](line), key)
+        for invalid in ("", line + line, line.upper(), line.replace(key, key[:-1])):
+            self.reject("reviewed_digest", invalid)
+        self.f["reviewed_digest"](Path(".github/workflows/luna.yml").read_text())
+
     def test_redirects(self):
         base = "https://pkg-containers.githubusercontent.com"
         self.assertEqual(self.f["blob_path"](base + "/path?a=b"), "/path?a=b")

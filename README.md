@@ -81,7 +81,10 @@ SHA-256 of the full current private main commit ID without a trailing newline.
 Keep the cutover freeze enabled and use a fresh dispatch. The job uses the
 runner's system Python and PyYAML. It reads the suspended production release,
 checks each pinned OCI manifest and the single runnable Linux ARM64 configuration
-by digest, and rechecks both main revisions. It accepts linked BuildKit
+by digest, and rechecks both main revisions. Each entrypoint must match its
+role. Both SERVER_VERSION values must match the reviewed source digest in
+luna.yml. The corresponding source tags must resolve to the exact pinned
+manifest bytes. Run this before advancing the reviewed source. It accepts linked BuildKit
 attestation descriptors and permits one credential-free configuration redirect
 to the GitHub package CDN. The existing publisher credential can write, but
 this helper only uses GET and requests pull scope per image. It neither pulls
