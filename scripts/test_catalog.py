@@ -52,6 +52,36 @@ class Catalog(unittest.TestCase):
             with self.subTest(stage=stage,code=code):
                 self.assertEqual(self.scrub(raw,code), (1, lines[:stage-1]+[f"Catalog stage {stage} failed"]))
 
+    def test_elapsed_buckets_are_bounded_and_optional(self):
+        marked = complete.replace(b"stage 2 passed\n", b"stage 2 passed\nCatalog minute 0 stage 2\n")
+        marked = marked.replace(b"stage 12 passed\n", b"stage 12 passed\nCatalog minute 13 stage 12\n"
+                                b"Catalog minute 13 source 1\nCatalog minute 16 source 4\n")
+        marked = marked.replace(b"stage 14 passed\n", b"stage 14 passed\nCatalog minute 40 stage 14\n")
+        status, rows = self.scrub(marked)
+        self.assertEqual(status, 0)
+        self.assertEqual(rows, lines[:2]+["Catalog stage 2 finished in minute 0"]+lines[2:12]+[
+            "Catalog stage 12 finished in minute 13", "Catalog input 1 observed in minute 13",
+            "Catalog input 4 observed in minute 16"]+lines[12:14]+[
+            "Catalog stage 14 finished in minute 40",lines[-1]])
+        start = marked.split(b"Catalog stage 13 passed")[0]
+        self.assertEqual(self.scrub(start+b"Catalog import deadline\n",1),
+                         (1, rows[:16]+["Catalog stage 13: deadline reached","Catalog stage 13 failed"]))
+        self.assertEqual(self.scrub(complete), (0,lines))
+
+    def test_bucket_abuse_never_leaks_or_marks_a_pass(self):
+        for item in (b"0 stage 2",b"41 stage 12", b"01 source 1", b"-1 source 2", b"1 source 0",
+                     b"1 source 5", b"1 source 3 private", b"1 source 2\r", b"::notice::private",
+                     b"1 source 2 "+b"x"*512+b"Catalog stage 13 passed",
+                     b"1 source 2\nCatalog minute 1 source 2", b"1 source 3\nCatalog minute 1 source 1",
+                     b"2 stage 12\nCatalog minute 1 source 1",b"3 stage 12\nCatalog minute 4 stage 12"):
+            raw = complete.replace(b"Catalog stage 13 passed", b"Catalog minute "+item+b"\nCatalog stage 13 passed")
+            status, printed = self.scrub(raw)
+            self.assertEqual(status, 1)
+            self.assertEqual(printed[-1], "Catalog stage 13 failed")
+            self.assertNotIn("::notice::", str(printed))
+        self.assertEqual(self.scrub(b"Catalog minute 0 source 1\n"+complete),(1,["Catalog stage 1 failed"]))
+        self.assertEqual(self.scrub(complete+b"Catalog minute 3 stage 15\n"),(1,lines[:-1]+["Catalog stage 15 failed"]))
+
     def test_filtered_environment_and_scoped_cleanup(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -90,7 +120,7 @@ class Catalog(unittest.TestCase):
             home.mkdir()
             (runner/"check-main.log").write_text("private")
             def invoke(argv, *, cwd, env, stdin, stdout, stderr):
-                self.assertEqual(argv, ["timeout","--kill-after=30s","38m","/usr/bin/python3","-IB",
+                self.assertEqual(argv, ["timeout","--kill-after=30s","41m","/usr/bin/python3","-IB",
                                         "tests/drills/catalog_arm64.py","--disposable"])
                 self.assertEqual(cwd,source)
                 self.assertEqual((stdin,stderr),(subprocess.DEVNULL,subprocess.STDOUT))

@@ -57,9 +57,13 @@ or verification cache hit. It uses the shared single-job queue and 45-minute cap
 
 The private checkout step alone receives the private token. The runner checks
 the digest again before running the disposable test with a clean environment,
-Rust 1.99.1 and the ARM64 musl target. The test has 38 minutes. Its combined
-output stays in a temporary file. Public test output is restricted to numbered
-stage statuses. Success requires stages 1 through 15 in order and exit zero.
+Rust 1.99.1 and the ARM64 musl target. The driver allows 39 minutes through the full
+import. The wrapper stops it after 41 minutes, inside the 45-minute job cap.
+Combined output stays in a temporary file. The public summary permits numbered
+stage statuses, fixed import failure categories and whole elapsed minute buckets
+(0 to 40) for six checkpoints and up to four observed input ordinals. Input
+observations can miss short phases and never establish completion. Success
+requires stages 1 through 15 in order and exit zero.
 A failure identifies the first unfinished stage, or stage 15 on a final error.
 The job removes the checkout, saves no artifacts or caches and updates no pins.
 This rehearsal cannot verify a production archive or authorize a deployment.
