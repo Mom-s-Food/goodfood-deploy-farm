@@ -54,6 +54,18 @@ runs either the default PostgreSQL regressions or `-f suite=unit`. Supply
 `-f source_digest=<digest>` to require the current private tip to match a specific
 revision. Neither suite publishes images.
 
+For an independent registry readback, manually dispatch the same test workflow
+on current main with `suite=manifests`. Supply `source_digest` as lowercase
+SHA-256 of the full current private main commit ID without a trailing newline.
+Keep the cutover freeze enabled and use a fresh dispatch. The job uses the
+runner's system Python and PyYAML. It reads the suspended production release,
+checks each pinned OCI manifest and the single runnable Linux ARM64 configuration
+by digest, and rechecks both main revisions. It accepts linked BuildKit
+attestation descriptors and permits one credential-free configuration redirect
+to the GitHub package CDN. The existing publisher credential can write, but
+this helper only uses GET and requests pull scope per image. It neither pulls
+layers nor executes private code. Success confirms registry metadata only.
+
 Luna checks out the reviewed source. It accepts one following production pin commit
 only if its parent, trailer, file path and pin changes match. It builds the
 reviewed parent in that case.

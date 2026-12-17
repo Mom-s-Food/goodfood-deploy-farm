@@ -24,8 +24,9 @@ on:
         options:
           - regression
           - unit
+          - manifests
       source_digest:
-        description: Optional SHA-256 of the expected private main commit ID
+        description: SHA-256 of the expected private main commit ID (required for manifests)
         type: string
         required: false
 
@@ -47,11 +48,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Require manual readback from frozen current main
+        if: inputs.suite == 'manifests'
+        env:
+          PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
+          GH_TOKEN: ${{ github.token }}
+        run: /usr/bin/python3 -IB scripts/registry_readback.py --guard
+      - name: Check suspended image metadata only
+        if: inputs.suite == 'manifests'
+        env:
+          PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: timeout 150 /usr/bin/python3 -IB scripts/registry_readback.py --read
       - name: Select private main
+        if: inputs.suite != 'manifests'
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - name: Verify requested revision
+        if: inputs.suite != 'manifests'
         env:
           EXPECTED_DIGEST: ${{ inputs.source_digest }}
           REQUIRE_DIGEST: ${{ inputs.require_digest }}

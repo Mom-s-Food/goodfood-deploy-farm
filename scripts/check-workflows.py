@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import yaml
 
 workflows = {
@@ -99,4 +100,5 @@ assert [s["run"] for s in chain[-5:]] == [
 ]
 assert all("if" not in s and "continue-on-error" not in s for s in chain if s is not chain[3])
 assert [s for s in chain if "secrets." in str(s)] == [chain[-5], chain[-2], chain[-1]]
+subprocess.run([sys.executable, "-PB", "scripts/test_registry_readback.py"], check=True)
 print("Serial workflow and deployment gates passed.")
