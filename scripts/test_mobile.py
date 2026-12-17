@@ -32,10 +32,10 @@ class Mobile(unittest.TestCase):
                 emit.assert_called_once_with(driver["LABELS"].get(code,"Container launch or execution failed."),flush=True)
 
     def test_exact_policy(self):
-        for file,pin in [(p/"job.py","f783fca7b041f5e2abe0aab3db7a9adb4345d4609a4e4b0a864f0daa0e45d9fa"),
+        for file,pin in [(p/"job.py","81d825e48755cd4385d60c0c542c59365563d4aafddb86c1a4d43d5392f5c3ce"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
-                         (p/"mobile.py","104aea2ecc069ee237b710175434aa30ad384dedc6d7f251de08b827deeb4518"),
-                         (p.parent/".github/workflows/mobile.yml","075017da346106872696a2147e21326b32185ec8048be701fe47bb23a2d1bc5b")]:
+                         (p/"mobile.py","7e9109aaf869223236e3daa78259a8615d6bf597ddcba3ff5d97eebc528bf765"),
+                         (p.parent/".github/workflows/mobile.yml","57a7d6ffbd55a0deb18c95834c6f84e0020e9f0f98f5fc64462ec1d66c9aba61")]:
             self.assertEqual(file.resolve(),file)
             self.assertEqual(hashlib.sha256(file.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),pin)
 

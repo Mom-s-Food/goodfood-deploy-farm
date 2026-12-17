@@ -228,7 +228,7 @@ def run():
     need(sdk==Path("/usr/local/lib/android/sdk"))
     need(jdk.is_relative_to("/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk") or
          jdk==Path("/usr/lib/jvm/temurin-21-jdk-amd64"))
-    need((sdk/"platforms/android-37/android.jar").is_file() and (jdk/"bin/java").is_file())
+    need((sdk/"platforms/android-37.0/android.jar").is_file() and (jdk/"bin/java").is_file())
     source=root/"source"
     need(source.resolve()==source)
     rev=subprocess.check_output(["git","-C",str(source),"rev-parse","HEAD"],env=EXEC,

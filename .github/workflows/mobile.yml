@@ -41,11 +41,11 @@ jobs:
           test "$(uname -m)" = x86_64
           test -x "$JAVA_HOME_21_X64/bin/java"
           echo 'Java 21 available'
-          if [[ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]]; then
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]]; then
             echo 'Preparing Android platform 37 on the disposable runner'
-            timeout 110 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37' </dev/null
+            timeout 110 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.0' </dev/null
           fi
-          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+          test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
           echo 'Platform verified'
           /usr/bin/python3 -IB scripts/test_mobile.py
           /usr/bin/python3 -IB scripts/test_job.py

@@ -95,7 +95,7 @@ def run(stage):
     need(not any(x.startswith(("GITHUB_","RUNNER_","ACTIONS_","GH_")) for x in os.environ))
     need(REPORTS.resolve()==REPORTS)
     need(ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt").cert_store_stats()["x509_ca"]>0)
-    need(Path("/sdk/platforms/android-37/android.jar").is_file())
+    need(Path("/sdk/platforms/android-37.0/android.jar").is_file())
     tools=sorted(Path("/sdk/build-tools").glob("*/aapt2"))
     need(tools)
     subprocess.run([str(tools[-1]),"version"],check=True,timeout=10)
