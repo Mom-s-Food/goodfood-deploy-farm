@@ -28,6 +28,16 @@ class Catalog(unittest.TestCase):
                  b"\xff\x00" + b"x"*65536 + b"Catalog stage 1 passed\n")
         self.assertEqual(self.scrub(noise+complete+noise), (0, lines))
 
+    def test_import_categories_are_bounded_and_fail_closed(self):
+        start = ("\n".join(lines[:12]) + "\n").encode()
+        for token, label in ((b"deadline", "deadline reached"), (b"refused", "command refused")):
+            indicator = b"Catalog import " + token + b"\n"
+            self.assertEqual(self.scrub(start+indicator+complete),
+                             (1, lines[:12]+["Catalog stage 13: "+label, "Catalog stage 13 failed"]))
+            self.assertEqual(self.scrub(indicator+complete), (0, lines))
+        self.assertEqual(self.scrub(start+b"Catalog import private\n", 1),
+                         (1, lines[:12]+["Catalog stage 13 failed"]))
+
     def test_closed_on_missing_duplicate_failure_or_timeout(self):
         for raw, code, stage in (
             (b"", 0, 1), (b"Catalog stage 2 passed\n", 0, 1),

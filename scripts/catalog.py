@@ -14,12 +14,16 @@ MARKER = re.compile(rb"Catalog stage ([1-9]|1[0-5]) (passed|failed)\n")
 def summary(log, code):
     """Publish the consecutive completed stages and at most one failure, never raw bytes."""
     passed = 0
+    reason = None
     while line := log.readline(128):
         if not line.endswith(b"\n"):
             # Ignore an entire oversized or unterminated record, including any apparent suffix.
             while line and not line.endswith(b"\n"):
                 line = log.readline(128)
             continue
+        if passed == 12 and line in (b"Catalog import deadline\n", b"Catalog import refused\n"):
+            reason = "deadline reached" if line == b"Catalog import deadline\n" else "command refused"
+            break
         match = MARKER.fullmatch(line)
         if not match:
             continue
@@ -33,6 +37,8 @@ def summary(log, code):
     for number in range(1, passed + 1):
         print(f"Catalog stage {number} passed")
     if not success:
+        if reason is not None:
+            print(f"Catalog stage 13: {reason}")
         print(f"Catalog stage {passed + 1} failed")
     return 0 if success else 1
 
