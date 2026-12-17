@@ -1,0 +1,64 @@
+name: Verify isolated mobile suite
+on:
+  workflow_dispatch:
+    inputs:
+      source_digest:
+        description: SHA-256 of the reviewed private main revision
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goodfood-farm
+  cancel-in-progress: false
+
+jobs:
+  mobile:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    env:
+      PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
+      EXPECTED_DIGEST: ${{ inputs.source_digest }}
+      REQUIRE_DIGEST: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require current production verification mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PRODUCTION_CUTOVER" == true && "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          [[ "$EXPECTED_DIGEST" == 4b5c468804e52ce921835399453bac9d29b2fabc78b26a0bd43390f748eb5b7a ]]
+          test "$(uname -m)" = x86_64
+          test -x "$JAVA_HOME_21_X64/bin/java"
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+          /usr/bin/python3 -IB scripts/test_mobile.py
+          /usr/bin/python3 -IB scripts/test_job.py
+      - name: Select reviewed source
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: |
+          umask 077
+          bash scripts/check-main.sh checkout >/dev/null 2>&1
+      - name: Verify revision without credentials
+        run: bash scripts/source-digest.sh verify
+      - name: Run isolated verification
+        timeout-minutes: 38
+        run: /usr/bin/python3 -IB scripts/mobile.py
+      - name: Recheck current farm revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+      - name: Clean temporary state
+        if: always()
+        run: /usr/bin/python3 -IB scripts/mobile.py --clean

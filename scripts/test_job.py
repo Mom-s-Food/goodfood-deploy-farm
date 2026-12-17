@@ -1,0 +1,79 @@
+"""Offline process controls only. No Android job, downloads or device access."""
+from pathlib import Path
+import runpy
+import sys
+import unittest
+from unittest.mock import patch
+from xml.etree import ElementTree as ET
+
+
+def deny(event, _):
+    if event.startswith("socket.") or event in ("subprocess.Popen","os.system"):
+        raise RuntimeError()
+
+
+if __name__=="__main__":
+    sys.addaudithook(deny)
+here=Path(__file__).resolve().parent
+driver=runpy.run_path(str(here/"job.py"))
+audit=runpy.run_path(str(here/"suite_gate.py"))["audit"]
+
+
+class Check(unittest.TestCase):
+    def test_phases(self):
+        for mode in (True,False):
+            with patch("subprocess.run") as run, patch.object(Path,"read_text",return_value=""), patch.dict(
+                driver["gradle"].__globals__,origin=lambda _:"-Ptest=value"
+            ):
+                driver["gradle"](mode)
+                run.assert_called_once()
+                args=run.call_args.args[0]
+                self.assertIn(":app:testProdDebugUnitTest",args)
+                self.assertNotIn("--tests",args)
+                self.assertIn("--no-build-cache",args)
+                self.assertTrue(run.call_args.kwargs["check"])
+                self.assertEqual("--test-dry-run" in args,mode)
+                self.assertEqual("--offline" in args,not mode)
+                self.assertEqual("--rerun" in args,not mode)
+
+    def test_bad_inputs(self):
+        with self.assertRaises(ValueError):
+            driver["run"]("arbitrary")
+        with self.assertRaises(ValueError):
+            audit(here)
+        with self.assertRaises(ValueError):
+            audit(here/".."/"ci")
+
+    def test_inventory(self):
+        reports=here.parent/"no-reports"
+        if not reports.exists():
+            # A fresh checkout has no test evidence.
+            with self.assertRaises(ValueError):
+                audit(reports)
+            return
+        self.assertEqual(audit(reports),(0,0))
+        files=list(reports.glob("TEST-*.xml"))
+        file=files[0]
+        raw=file.read_bytes()
+        reader=Path.read_bytes
+        for kind in ("skipped","failure","error","duplicate","wrong"):
+            doc=ET.fromstring(raw)
+            case=doc.find("testcase")
+            if kind=="duplicate":
+                doc.append(case)
+                doc.set("tests",str(1+int(doc.get("tests"))))
+            elif kind=="wrong":
+                case.set("name","replaced")
+            else:
+                ET.SubElement(case,kind)
+                doc.set({"skipped":"skipped","failure":"failures","error":"errors"}[kind],"1")
+            with patch.object(Path,"read_bytes",lambda p:ET.tostring(doc) if p==file else reader(p)):
+                if kind in ("duplicate","wrong"):
+                    with self.assertRaises(ValueError):
+                        audit(reports)
+                else:
+                    self.assertNotEqual(audit(reports),(0,0))
+
+
+if __name__=="__main__":
+    unittest.main()

@@ -10,7 +10,7 @@ workflows = {
     path.stem: yaml.load(path.read_text(), Loader=yaml.BaseLoader)
     for path in Path(".github/workflows").glob("*.yml")
 }
-assert set(workflows) == {"verify", "candidate", "test", "luna", "ios", "catalog"}
+assert set(workflows) == {"verify", "candidate", "test", "luna", "ios", "catalog", "mobile"}
 for name, workflow in workflows.items():
     assert workflow["concurrency"] == {"group": "goodfood-farm", "cancel-in-progress": "false"}, name
     assert len(workflow["jobs"]) == 1, name
@@ -139,4 +139,21 @@ assert clean["run"] == "/usr/bin/python3 -IB scripts/catalog.py --clean"
 assert str(catalog).count("secrets.") == 1
 subprocess.run([sys.executable, "-IB", "scripts/test_catalog.py"], check=True)
 subprocess.run([sys.executable, "-PB", "scripts/test_registry_readback.py"], check=True)
+
+mobile = workflows["mobile"]
+assert set(mobile) == set(catalog) and mobile["on"] == catalog["on"]
+assert mobile["permissions"] == catalog["permissions"]
+assert list(mobile["jobs"]) == ["mobile"]
+unit = mobile["jobs"]["mobile"]
+assert set(unit) == set(task) and unit["if"] == task["if"]
+assert unit["runs-on"] == "ubuntu-24.04" and unit["timeout-minutes"] == "45"
+assert unit["env"] == task["env"]
+assert str(mobile).count("secrets.") == 1
+assert unit["steps"][0] == checkout
+assert unit["steps"][2] == {**private, "name": "Select reviewed source", "timeout-minutes":"4"}
+assert unit["steps"][3]["run"] == check_pin["run"]
+assert unit["steps"][4]["timeout-minutes"] == "38"
+assert unit["steps"][-1]["if"] == "always()"
+subprocess.run([sys.executable, "-IB", "scripts/test_mobile.py"], check=True)
+subprocess.run([sys.executable, "-IB", "scripts/test_job.py"], check=True)
 print("Serial workflow and deployment gates passed.")
