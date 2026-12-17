@@ -35,7 +35,7 @@ class Mobile(unittest.TestCase):
         for file,pin in [(p/"job.py","f783fca7b041f5e2abe0aab3db7a9adb4345d4609a4e4b0a864f0daa0e45d9fa"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
                          (p/"mobile.py","104aea2ecc069ee237b710175434aa30ad384dedc6d7f251de08b827deeb4518"),
-                         (p.parent/".github/workflows/mobile.yml","3e37c31f5fafab91b1a3c72edf8ed3c1a32da3da3dc718157008493393a9cfd9")]:
+                         (p.parent/".github/workflows/mobile.yml","075017da346106872696a2147e21326b32185ec8048be701fe47bb23a2d1bc5b")]:
             self.assertEqual(file.resolve(),file)
             self.assertEqual(hashlib.sha256(file.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),pin)
 

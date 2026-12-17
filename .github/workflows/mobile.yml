@@ -36,9 +36,17 @@ jobs:
           [[ "$PRODUCTION_CUTOVER" == true && "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           [[ "$EXPECTED_DIGEST" == 4b5c468804e52ce921835399453bac9d29b2fabc78b26a0bd43390f748eb5b7a ]]
+          unset GH_TOKEN
+          echo 'Revision and mode verified'
           test "$(uname -m)" = x86_64
           test -x "$JAVA_HOME_21_X64/bin/java"
+          echo 'Java 21 available'
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37/android.jar" ]]; then
+            echo 'Preparing Android platform 37 on the disposable runner'
+            timeout 110 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37' </dev/null
+          fi
           test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+          echo 'Platform verified'
           /usr/bin/python3 -IB scripts/test_mobile.py
           /usr/bin/python3 -IB scripts/test_job.py
       - name: Select reviewed source
