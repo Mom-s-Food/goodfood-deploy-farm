@@ -1,0 +1,57 @@
+name: Verify isolated catalog recovery
+on:
+  workflow_dispatch:
+    inputs:
+      source_digest:
+        description: SHA-256 of the reviewed private main revision
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goodfood-farm
+  cancel-in-progress: false
+
+jobs:
+  catalog:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    environment: production
+    env:
+      PRODUCTION_CUTOVER: ${{ vars.PRODUCTION_CUTOVER }}
+      EXPECTED_DIGEST: ${{ inputs.source_digest }}
+      REQUIRE_DIGEST: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require frozen current farm main and a source digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PRODUCTION_CUTOVER" == true && "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          test "$(uname -m)" = aarch64
+      - name: Install ARM64 build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y gcc musl-tools
+          rustup toolchain install 1.99.1 --profile minimal --target aarch64-unknown-linux-musl --no-self-update
+      - name: Fetch the reviewed private revision
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
+        run: |
+          umask 077
+          bash scripts/check-main.sh checkout >/dev/null 2>&1
+      - name: Verify the exact checkout again without credentials
+        run: bash scripts/source-digest.sh verify
+      - name: Run disposable ARM64 verification
+        run: /usr/bin/python3 -IB scripts/catalog.py
+      - name: Remove the private checkout and temporary checkout log
+        if: always()
+        run: /usr/bin/python3 -IB scripts/catalog.py --clean

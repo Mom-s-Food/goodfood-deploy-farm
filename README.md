@@ -47,6 +47,23 @@ update private main and publish its packages. Only the manually requested Luna
 development check uses `OPENAI_API_KEY_DEV`. Keep application runtime credentials
 out of this farm. Keep the cutover variable at repository scope.
 
+## Verify catalog recovery on ARM64
+
+Dispatch [catalog.yml](.github/workflows/catalog.yml) manually on current farm
+main with `source_digest` set to the lowercase SHA-256 of the reviewed private
+main commit ID, calculated as above. Keep `PRODUCTION_CUTOVER=true`. A new
+dispatch is required after any failure. This test needs no candidate publication
+or verification cache hit. It uses the shared single-job queue and 45-minute cap.
+
+The private checkout step alone receives the private token. The runner checks
+the digest again before running the disposable test with a clean environment,
+Rust 1.99.1 and the ARM64 musl target. The test has 38 minutes. Its combined
+output stays in a temporary file. Public test output is restricted to numbered
+stage statuses. Success requires stages 1 through 15 in order and exit zero.
+A failure identifies the first unfinished stage, or stage 15 on a final error.
+The job removes the checkout, saves no artifacts or caches and updates no pins.
+This rehearsal cannot verify a production archive or authorize a deployment.
+
 ## Other checks
 
 The [test workflow](https://github.com/Mom-s-Food/goodfood-deploy-farm/actions/workflows/test.yml)

@@ -10,7 +10,7 @@ workflows = {
     path.stem: yaml.load(path.read_text(), Loader=yaml.BaseLoader)
     for path in Path(".github/workflows").glob("*.yml")
 }
-assert set(workflows) == {"verify", "candidate", "test", "luna", "ios"}
+assert set(workflows) == {"verify", "candidate", "test", "luna", "ios", "catalog"}
 for name, workflow in workflows.items():
     assert workflow["concurrency"] == {"group": "goodfood-farm", "cancel-in-progress": "false"}, name
     assert len(workflow["jobs"]) == 1, name
@@ -100,5 +100,43 @@ assert [s["run"] for s in chain[-5:]] == [
 ]
 assert all("if" not in s and "continue-on-error" not in s for s in chain if s is not chain[3])
 assert [s for s in chain if "secrets." in str(s)] == [chain[-5], chain[-2], chain[-1]]
+
+catalog = workflows["catalog"]
+assert set(catalog) == {"name", "on", "permissions", "concurrency", "jobs"}
+assert set(catalog["on"]) == {"workflow_dispatch"}
+inputs = catalog["on"]["workflow_dispatch"]["inputs"]
+assert list(inputs) == ["source_digest"]
+assert inputs["source_digest"]["required"] == "true" and inputs["source_digest"]["type"] == "string"
+assert catalog["permissions"] == {"contents": "read"}
+assert list(catalog["jobs"]) == ["catalog"]
+task = catalog["jobs"]["catalog"]
+assert set(task) == {"if", "runs-on", "timeout-minutes", "environment", "env", "steps"}
+assert task["if"] == job["if"] and task["runs-on"] == "ubuntu-24.04-arm"
+assert task["env"] == job["env"] and task["timeout-minutes"] == "45"
+checkout, guard, install, private, check_pin, run, clean = task["steps"]
+assert checkout == chain[0]
+assert set(guard) == {"name","env","run"} and guard["env"] == {"GH_TOKEN": "${{ github.token }}"}
+assert guard["run"].splitlines() == [
+    "set -euo pipefail",
+    '[[ "$PRODUCTION_CUTOVER" == true && "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]',
+    '[[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]',
+    'test "$(uname -m)" = aarch64',
+]
+assert set(install) == {"name","run"}
+assert install["run"].splitlines() == [
+    "set -euo pipefail",
+    "sudo apt-get update -qq",
+    "sudo apt-get install --no-install-recommends -y gcc musl-tools",
+    "rustup toolchain install 1.99.1 --profile minimal --target aarch64-unknown-linux-musl --no-self-update",
+]
+assert set(private) == {"name","env","run"}
+assert private["env"] == {"GH_TOKEN": "${{ secrets.PRIVATE_REPO_PAT }}"}
+assert private["run"].splitlines() == ["umask 077", "bash scripts/check-main.sh checkout >/dev/null 2>&1"]
+assert set(check_pin) == {"name","run"} and check_pin["run"] == "bash scripts/source-digest.sh verify"
+assert set(run) == {"name","run"} and run["run"] == "/usr/bin/python3 -IB scripts/catalog.py"
+assert set(clean) == {"name","if","run"} and clean["if"] == "always()"
+assert clean["run"] == "/usr/bin/python3 -IB scripts/catalog.py --clean"
+assert str(catalog).count("secrets.") == 1
+subprocess.run([sys.executable, "-IB", "scripts/test_catalog.py"], check=True)
 subprocess.run([sys.executable, "-PB", "scripts/test_registry_readback.py"], check=True)
 print("Serial workflow and deployment gates passed.")
