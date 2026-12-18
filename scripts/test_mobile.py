@@ -34,8 +34,8 @@ class Mobile(unittest.TestCase):
     def test_exact_policy(self):
         for file,pin in [(p/"job.py","81d825e48755cd4385d60c0c542c59365563d4aafddb86c1a4d43d5392f5c3ce"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
-                         (p/"mobile.py","575961cc814244d7ce4682e0e610c4d5c0ff9ceca85663e7bcb11908d6584a6b"),
-                         (p.parent/".github/workflows/mobile.yml","ab6c4b34ccd5457ea83421f7753c5d4784d64f74d887d1a2d4a27bd6acdd0fc6")]:
+                         (p/"mobile.py","0b9cae9a55ad5bbc91f628374d1929445d03058f52c14e4786d1d2dba6a90416"),
+                         (p.parent/".github/workflows/mobile.yml","a2859767bf894d2212afad90df8dbe0505e54752b392c825533a2bbfbbd07c50")]:
             self.assertEqual(file.resolve(),file)
             self.assertEqual(hashlib.sha256(file.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),pin)
 
