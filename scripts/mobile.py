@@ -114,7 +114,7 @@ def command(work, sdk, jdk, stage):
     return args+[IMAGE,"/usr/bin/python3","-IB","/checks/job.py",stage]
 
 
-PIN = "6c8a510ddec1b9fa438e0306e9c78cf14863849e6fbd95be7740e1fbf4fa864a"
+PIN = "5e4a6b939a1e34da3d97e021e16eac8bc52ee87b74974799c9bdb6c65d180f97"
 EXTRA = frozenset("""
 3205134d196fecd9712906c217336526c0e66280e4381281b958fab49dbd959c
 c85a6cee879664b2c6b53b95988e5da942ceb6b47df3ed87a0d37f6a3b3ac83f
