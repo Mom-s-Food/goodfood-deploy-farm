@@ -114,7 +114,7 @@ def command(work, sdk, jdk, stage):
     return args+[IMAGE,"/usr/bin/python3","-IB","/checks/job.py",stage]
 
 
-PIN = "92ee3c33a1c5aeedf6f9862404f79a7e3f254007f6680f56830c331505652f60"
+PIN = "33122c89ae9aac8f0752b8e469d03e0266606fe63d967c35f2efc32b0a247d9f"
 EXTRA = frozenset("""
 3205134d196fecd9712906c217336526c0e66280e4381281b958fab49dbd959c
 c85a6cee879664b2c6b53b95988e5da942ceb6b47df3ed87a0d37f6a3b3ac83f
@@ -128,6 +128,7 @@ ad66c8bf56c784b56f3d00bc250960582a24d8e98c6d6bb8b476006026261140
 a5055712da9ffc9d3e4754a6f6767f42c4c87fb8f4aab31f63334db1b7c691f9
 34cad102414610091e4aedad1073e0271303c9e339564ab6be18e31a3930dbfe
 27fdd77b5dcfac3da563c1e7a4f0bb7f64ad6e9edc91cf6f6f7ccf06d91182f9
+e37365ddd5837731a9569a8573a24df74f0daaa9bedf59fa7e22b92917aaf42c
 """.split())
 
 
@@ -147,7 +148,7 @@ def inputs(raw):
         mode,kind,oid=meta.split()
         need(mode in (b"100644",b"100755") and kind==b"blob" and re.fullmatch(b"[0-9a-f]{40}",oid))
         files[name]=(oid.decode(),mode==b"100755")
-    need(len(extra)==len(EXTRA)==12 and "android/gradlew" in files)
+    need(len(extra)==len(EXTRA)==13 and "android/gradlew" in files)
     return files,extra
 
 

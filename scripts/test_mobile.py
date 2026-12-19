@@ -34,15 +34,15 @@ class Mobile(unittest.TestCase):
     def test_exact_policy(self):
         for file,pin in [(p/"job.py","62642541a2e147c5d0dea75a1f24d788af0444dd309dc2a2dc04a8d8c1d3d7d1"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
-                         (p/"mobile.py","310c5fc14718b775e0881ac6349d7510a5f8421442003acb4f52d2a9ca720020"),
-                         (p.parent/".github/workflows/mobile.yml","70e2df8b69173048df7c5a09362c6b2360bd0c97c15c69ab9fd742dc500c2aa4")]:
+                         (p/"mobile.py","4c134f772acfe00846ff584484343643aba4b254dbadfe1333887c5272f0d736"),
+                         (p.parent/".github/workflows/mobile.yml","591f350bf3b9c64125ad1d0f29ecc0cc392cea64349301fe256f5adc079a9367")]:
             self.assertEqual(file.resolve(),file)
             self.assertEqual(hashlib.sha256(file.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),pin)
 
     def test_export(self):
         scope=driver["inputs"]
-        with patch.dict(scope.__globals__,EXTRA={hashlib.sha256(f"contracts/{n}".encode()).hexdigest() for n in range(12)}):
-            paths=["android/gradlew","design/tokens/generated/x"]+[f"contracts/{n}" for n in range(12)]
+        with patch.dict(scope.__globals__,EXTRA={hashlib.sha256(f"contracts/{n}".encode()).hexdigest() for n in range(13)}):
+            paths=["android/gradlew","design/tokens/generated/x"]+[f"contracts/{n}" for n in range(13)]
             row=lambda s:b"100644 blob "+b"0"*40+b"\t"+s.encode()+b"\0"
             raw=b"".join(map(row,paths))
             files,_=scope(raw+row("other/x")+row("contracts/other"))

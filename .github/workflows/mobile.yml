@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           [[ "$PRODUCTION_CUTOVER" == true && "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
-          [[ "$EXPECTED_DIGEST" == 92ee3c33a1c5aeedf6f9862404f79a7e3f254007f6680f56830c331505652f60 ]]
+          [[ "$EXPECTED_DIGEST" == 33122c89ae9aac8f0752b8e469d03e0266606fe63d967c35f2efc32b0a247d9f ]]
           unset GH_TOKEN
           echo 'Revision and mode verified'
           test "$(uname -m)" = x86_64
