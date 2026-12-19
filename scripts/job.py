@@ -87,6 +87,17 @@ def origin(script):
     return "-P"+prefix+key+"="+url
 
 
+def category(chunk):
+    for code,words in ((76,(b"gcp.mirrors.maven.org",)),
+                       (77,(b"Could not resolve",b"Could not download",b"Could not GET",b"Could not HEAD",b"PKIX path",b"HTTP 429",b"Read timed out")),
+                       (78,(b"Java heap space",b"OutOfMemoryError",b"No space left",b"daemon disappeared")),
+                       (79,(b"Compilation error",b"Compilation failed")),
+                       (80,(b"No tests found",b"No matching tests",b"failed to discover"))):
+        if any(word in chunk for word in words):
+            return code
+    return 73
+
+
 def gradle(preparing):
     args=["./gradlew","--no-daemon","--no-parallel","--max-workers=1","--no-build-cache",
           "--no-configuration-cache","--console=plain",
@@ -99,7 +110,24 @@ def gradle(preparing):
     else:
         args.append("--offline")
     args.extend([":app:testProdDebugUnitTest","--test-dry-run" if preparing else "--rerun"])
-    subprocess.run(args,cwd=ANDROID,env=env,check=True,stdin=subprocess.DEVNULL)
+    if not preparing:
+        subprocess.run(args,cwd=ANDROID,env=env,check=True,stdin=subprocess.DEVNULL)
+        return
+    global failure
+    # Bounded in-memory classification only. No private log, file or command output.
+    verdict=73
+    tail=b""
+    with subprocess.Popen(args,cwd=ANDROID,env=env,stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as child:
+        while chunk:=child.stdout.read(16384):
+            data=tail+chunk
+            current=category(data)
+            if current==76 or verdict==73:
+                verdict=current
+            tail=data[-128:]
+        if child.wait()!=0:
+            failure=verdict
+            raise ValueError()
 
 
 def run(stage):

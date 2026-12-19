@@ -24,7 +24,7 @@ driver=runpy.run_path(str(p/"mobile.py"))
 
 class Mobile(unittest.TestCase):
     def test_verdicts_are_fixed(self):
-        for code in [71,72,73,74,75,125]:
+        for code in [71,72,73,74,75,76,77,78,79,80,125]:
             err=subprocess.CalledProcessError(code,["hidden"],output=b"hidden")
             with patch.dict(driver["isolated"].__globals__,quiet=lambda *a,**k: (_ for _ in ()).throw(err)):
                 with patch("builtins.print") as emit, self.assertRaises(subprocess.CalledProcessError):
@@ -32,10 +32,10 @@ class Mobile(unittest.TestCase):
                 emit.assert_called_once_with(driver["LABELS"].get(code,"Container launch or execution failed."),flush=True)
 
     def test_exact_policy(self):
-        for file,pin in [(p/"job.py","07cdf1aa7eb1106d0b904729698ad0c00cd8c55c050c1455e03666092b88d6bc"),
+        for file,pin in [(p/"job.py","f56eaaa5bb206e66c9f4b61f008fe88a5004895843b098459ff02cd3e8979db0"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
-                         (p/"mobile.py","7ac18672cef3a6e598438044eb8110dd48d586bee674e087e3db265b745aa05f"),
-                         (p.parent/".github/workflows/mobile.yml","116754790a0ea39b175c7e694c514e84d278e353d983dab8081b7ab3b9e4cacd")]:
+                         (p/"mobile.py","35dddf2fbac15ed2101858f90859c8e7308c90ef01e815581f6f1b4b5360a8e2"),
+                         (p.parent/".github/workflows/mobile.yml","2b567ce15e7039d42c824855b1a0ae49506eb0d718dbfaa9ff00a9983df60328")]:
             self.assertEqual(file.resolve(),file)
             self.assertEqual(hashlib.sha256(file.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),pin)
 

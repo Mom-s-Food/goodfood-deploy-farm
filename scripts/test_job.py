@@ -34,18 +34,34 @@ class Check(unittest.TestCase):
                 url(version,ext)
         self.assertIsNone(driver["NoRedirect"]().redirect_request(None,None,302,"",{}, "https://example.com/"))
 
+    def test_fixed_categories(self):
+        category=driver["category"]
+        self.assertEqual(category(b"arbitrary"),73)
+        self.assertEqual(category(b"Could not resolve all files for configuration"),77)
+        self.assertEqual(category(b"gcp.mirrors.maven.org"),76)
+        self.assertEqual(category(b"Java heap space"),78)
+        self.assertEqual(category(b"Compilation error"),79)
+        self.assertEqual(category(b"No tests found"),80)
+
     def test_phases(self):
         for mode in (True,False):
-            with patch("subprocess.run") as run, patch.object(Path,"read_text",return_value=""), patch.dict(
+            with patch("subprocess.Popen" if mode else "subprocess.run") as run, patch.object(Path,"read_text",return_value=""), patch.dict(
                 driver["gradle"].__globals__,origin=lambda _:"-Ptest=value"
             ):
+                if mode:
+                    child=run.return_value.__enter__.return_value
+                    child.stdout.read.return_value=b""
+                    child.wait.return_value=0
                 driver["gradle"](mode)
                 run.assert_called_once()
                 args=run.call_args.args[0]
                 self.assertIn(":app:testProdDebugUnitTest",args)
                 self.assertNotIn("--tests",args)
                 self.assertIn("--no-build-cache",args)
-                self.assertTrue(run.call_args.kwargs["check"])
+                if mode:
+                    self.assertEqual(run.call_args.kwargs["stdout"],driver["subprocess"].PIPE)
+                else:
+                    self.assertTrue(run.call_args.kwargs["check"])
                 self.assertEqual("--test-dry-run" in args,mode)
                 self.assertEqual("--offline" in args,not mode)
                 self.assertEqual("--rerun" in args,not mode)
