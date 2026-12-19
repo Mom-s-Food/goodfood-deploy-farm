@@ -61,9 +61,61 @@ def dependency_url(version, ext):
     return base+f"org/robolectric/android-all-instrumented/{version}/android-all-instrumented-{version}.{ext}"
 
 
+# The native runtime JAR is also above Central's redirect threshold.
+# No repository override for any other coordinate. The local copy is pinned
+# and rechecked before the network-free phase.
+NATIVE_PINS={
+    "jar":"72e49291888ccccbfb1321f5d116a9b636064aa3c84ed3e4f57e648156c43e83d53ec8331c0bcc5dca579a44bd1b5963116c5ee08752c048ceb673d0430b229d",
+    "pom":"4cc720caab0c9adcbd63dac9b8cb584504269a3801336f1e03e7d3b0c2a3f0693fe80c47f893a67bfb9fa1d736bcfbae3a2e74129b67ee89134839940148159e",
+}
+NATIVE_PATH="org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19."
+NATIVE_ROOT=Path("/home/worker/native-repo")
+NATIVE_INIT="""settingsEvaluated { settings ->
+    def repos = settings.dependencyResolutionManagement.repositories
+    repos.exclusiveContent {
+        forRepository {
+            repos.maven {
+                name = "VerifiedNativeRuntime"
+                url = new File("/home/worker/native-repo").toURI()
+                metadataSources { mavenPom() }
+            }
+        }
+        filter { includeVersion("org.robolectric", "nativeruntime-dist-compat", "1.0.19") }
+    }
+}
+"""
+
+
+def native_url(ext):
+    need(ext in NATIVE_PINS)
+    base=("https://storage.googleapis.com/maven-central/maven2/" if ext=="jar"
+          else "https://repo.maven.apache.org/maven2/")
+    return base+NATIVE_PATH+ext
+
+
+def native(client=None):
+    expected=set()
+    for ext,pin in NATIVE_PINS.items():
+        file=NATIVE_ROOT/(NATIVE_PATH+ext)
+        need(file.resolve()==file)
+        if client is not None:
+            file.parent.mkdir(parents=True,exist_ok=True)
+            url=native_url(ext)
+            with client.open(url,timeout=90) as response,file.open("xb") as out:
+                need(response.status==200 and response.url==url)
+                shutil.copyfileobj(response,out)
+        with file.open("rb") as data:
+            need(hashlib.file_digest(data,"sha512").hexdigest()==pin)
+        expected.add(file)
+    need({p for p in NATIVE_ROOT.rglob("*") if not p.is_dir()}==expected)
+    with Path("/tmp/native.init.gradle").open("x") as script:
+        script.write(NATIVE_INIT)
+
+
 def libraries():
     proxy=urllib.request.ProxyHandler({"https":f"http://{HOST}:{PORT}"})
     client=urllib.request.build_opener(proxy,NoRedirect())
+    native(client)
     for version,digests in PINS.items():
         folder=f"org/robolectric/android-all-instrumented/{version}"
         dest=Path.home()/".m2/repository"/folder
@@ -99,7 +151,7 @@ def category(chunk):
 
 
 def gradle(preparing):
-    args=["./gradlew","--no-daemon","--no-parallel","--max-workers=1","--no-build-cache",
+    args=["./gradlew","--init-script","/tmp/native.init.gradle","--no-daemon","--no-parallel","--max-workers=1","--no-build-cache",
           "--no-configuration-cache","--console=plain",
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC -Dfile.encoding=UTF-8",
           "-Pkotlin.compiler.execution.strategy=in-process"]
@@ -160,6 +212,7 @@ def run(stage):
     else:
         need(not Path("/gateway").exists() and not REPORTS.exists())
         failure=74
+        native()
         gradle(False)
         failure=75
         need(REPORTS.resolve()==REPORTS)

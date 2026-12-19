@@ -43,6 +43,21 @@ class Check(unittest.TestCase):
         self.assertEqual(category(b"Compilation error"),79)
         self.assertEqual(category(b"No tests found"),80)
 
+    def test_private_native_mirror(self):
+        self.assertEqual(set(driver["NATIVE_PINS"]),{"jar","pom"})
+        self.assertTrue(all(len(v)==128 for v in driver["NATIVE_PINS"].values()))
+        path="org/robolectric/nativeruntime-dist-compat/1.0.19/nativeruntime-dist-compat-1.0.19."
+        for ext,host in (("jar","storage.googleapis.com/maven-central"),("pom","repo.maven.apache.org")):
+            self.assertEqual(driver["native_url"](ext),"https://"+host+"/maven2/"+path+ext)
+        for invalid in ("jar?x","module","pom/..",""):
+            with self.assertRaises(ValueError):
+                driver["native_url"](invalid)
+        script=driver["NATIVE_INIT"]
+        self.assertIn('includeVersion("org.robolectric", "nativeruntime-dist-compat", "1.0.19")',script)
+        self.assertIn("exclusiveContent",script)
+        self.assertNotIn("https:",script)
+        self.assertNotIn("mavenLocal",script)
+
     def test_phases(self):
         for mode in (True,False):
             with patch("subprocess.Popen" if mode else "subprocess.run") as run, patch.object(Path,"read_text",return_value=""), patch.dict(
@@ -56,6 +71,7 @@ class Check(unittest.TestCase):
                 run.assert_called_once()
                 args=run.call_args.args[0]
                 self.assertIn(":app:testProdDebugUnitTest",args)
+                self.assertEqual(args[args.index("--init-script")+1],"/tmp/native.init.gradle")
                 self.assertNotIn("--tests",args)
                 self.assertIn("--no-build-cache",args)
                 if mode:
