@@ -47,16 +47,30 @@ class Bridge(socketserver.BaseRequestHandler):
                     (b if src is a else a).sendall(buf)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def dependency_url(version, ext):
+    need(version in PINS and ext in ("jar","pom"))
+    # Large JARs redirect on the canonical host. Use the already permitted
+    # Maven Central mirror directly, with the same checked-in SHA-512.
+    base = ("https://storage.googleapis.com/maven-central/maven2/" if ext=="jar"
+            else "https://repo.maven.apache.org/maven2/")
+    return base+f"org/robolectric/android-all-instrumented/{version}/android-all-instrumented-{version}.{ext}"
+
+
 def libraries():
     proxy=urllib.request.ProxyHandler({"https":f"http://{HOST}:{PORT}"})
-    client=urllib.request.build_opener(proxy)
+    client=urllib.request.build_opener(proxy,NoRedirect())
     for version,digests in PINS.items():
         folder=f"org/robolectric/android-all-instrumented/{version}"
         dest=Path.home()/".m2/repository"/folder
         dest.mkdir(parents=True,exist_ok=True)
         for ext,pin in zip(("jar","pom"),digests,strict=True):
             name=f"android-all-instrumented-{version}.{ext}"
-            url=f"https://repo.maven.apache.org/maven2/{folder}/{name}"
+            url=dependency_url(version,ext)
             with client.open(url,timeout=90) as response,(dest/name).open("xb") as f:
                 need(response.status==200 and response.url==url)
                 shutil.copyfileobj(response,f)

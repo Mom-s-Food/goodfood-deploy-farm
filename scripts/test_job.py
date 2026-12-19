@@ -20,6 +20,20 @@ audit=runpy.run_path(str(here/"suite_gate.py"))["audit"]
 
 
 class Check(unittest.TestCase):
+    def test_pinned_downloads(self):
+        url=driver["dependency_url"]
+        pins=driver["PINS"]
+        self.assertEqual(len(pins),2)
+        for version,checks in pins.items():
+            path=f"org/robolectric/android-all-instrumented/{version}/android-all-instrumented-{version}"
+            self.assertEqual(url(version,"jar"),"https://storage.googleapis.com/maven-central/maven2/"+path+".jar")
+            self.assertEqual(url(version,"pom"),"https://repo.maven.apache.org/maven2/"+path+".pom")
+            self.assertTrue(all(len(v)==128 for v in checks))
+        for version,ext in [("untracked","jar"),(next(iter(pins)),"jar?x"),(next(iter(pins)),"zip")]:
+            with self.assertRaises(ValueError):
+                url(version,ext)
+        self.assertIsNone(driver["NoRedirect"]().redirect_request(None,None,302,"",{}, "https://example.com/"))
+
     def test_phases(self):
         for mode in (True,False):
             with patch("subprocess.run") as run, patch.object(Path,"read_text",return_value=""), patch.dict(

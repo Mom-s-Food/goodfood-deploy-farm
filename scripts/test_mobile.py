@@ -32,7 +32,7 @@ class Mobile(unittest.TestCase):
                 emit.assert_called_once_with(driver["LABELS"].get(code,"Container launch or execution failed."),flush=True)
 
     def test_exact_policy(self):
-        for file,pin in [(p/"job.py","81d825e48755cd4385d60c0c542c59365563d4aafddb86c1a4d43d5392f5c3ce"),
+        for file,pin in [(p/"job.py","07cdf1aa7eb1106d0b904729698ad0c00cd8c55c050c1455e03666092b88d6bc"),
                          (p/"suite_gate.py","ac915bd67167ec8ce9e178c3762fddb02bf83cdc075fd69b5031da985eaaaba0"),
                          (p/"mobile.py","7ac18672cef3a6e598438044eb8110dd48d586bee674e087e3db265b745aa05f"),
                          (p.parent/".github/workflows/mobile.yml","116754790a0ea39b175c7e694c514e84d278e353d983dab8081b7ab3b9e4cacd")]:
