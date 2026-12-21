@@ -1,8 +1,33 @@
 """Only numeric summaries of fixed cases may leave the temporary runner."""
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
+
+
+def photo_diagnostics(failures):
+    """Count distinct cases per cause. Never print case names or reason text."""
+    groups = {name: set() for name in (
+        "shot", "fewer_items", "same_count_mismatch", "more_items", "ingredient", "place")}
+    for failure in failures:
+        for reason in failure.get("reasons") or []:
+            match = re.fullmatch(r"items: ([0-9]{1,9}) returned do not match the ([0-9]{1,9}) expected", reason)
+            if match:
+                got, expected = map(int, match.groups())
+                key = ("fewer_items" if got < expected else
+                       "more_items" if got > expected else "same_count_mismatch")
+            elif reason.startswith("shot: got "):
+                key = "shot"
+            elif reason.startswith("place: got "):
+                key = "place"
+            elif re.fullmatch(r"items\[[0-9]+\]: an expected ingredient is missing", reason):
+                key = "ingredient"
+            else:
+                continue
+            groups[key].add(failure["case"])
+    for name, cases in groups.items():
+        print(f"Photo cases {name} {len(cases)}")
 
 
 def summarize(report, full=False, safety=False, *, version=None, ledger=None, effort="low"):
@@ -65,6 +90,7 @@ def summarize(report, full=False, safety=False, *, version=None, ledger=None, ef
     print(f"Invalid {invalid}. Unavailable {unavailable}.")
     incomplete = bool(invalid or unavailable or calls < count or total != count)
     if full:
+        photo_diagnostics(suite.get("failures", []))
         metrics = {m["metric"]: m for m in suite["metrics"]}
         failed = incomplete
         for name in ("top1_food_accuracy", "paired_calories_median_abs_pct_error",

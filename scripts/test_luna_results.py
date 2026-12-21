@@ -44,6 +44,14 @@ class Checks(unittest.TestCase):
             pair["routes"][0]["stats"]["calls"] = 154
             suite = pair["suites"][0]
             suite["caseRuns"] = 154
+            suite["failures"] = [
+                dict(case="PRIVATE1", reasons=["shot: got PRIVATE, want meal",
+                     "items: 2 returned do not match the 2 expected", "place: got PRIVATE"]),
+                dict(case="PRIVATE2", reasons=["items: 1 returned do not match the 2 expected"]),
+                dict(case="PRIVATE3", reasons=["items: 3 returned do not match the 2 expected"]),
+                dict(case="PRIVATE4", reasons=["items[0]: an expected ingredient is missing",
+                     "items[1]: an expected ingredient is missing", "PRIVATE"]),
+            ]
             names = ("top1_food_accuracy", "paired_calories_median_abs_pct_error",
                      "item_grams_log_error_sd", "calories_within_40pct_share",
                      "no_people_mentioned_share")
@@ -53,6 +61,10 @@ class Checks(unittest.TestCase):
                 self.assertTrue(summarize(report, full=True, version="10", ledger=ledger))
             self.assertIn("77/154. Calls 154. Cost in micro USD 40.", out.getvalue())
             self.assertEqual(out.getvalue().count(" threshold "), 5)
+            self.assertNotIn("PRIVATE", out.getvalue())
+            for cause in ("shot", "fewer_items", "same_count_mismatch", "more_items",
+                          "ingredient", "place"):
+                self.assertIn(f"Photo cases {cause} 1\n", out.getvalue())
 
     def test_pinned_versions_require_matching_report_and_ledger(self):
         with tempfile.TemporaryDirectory() as tmp:
