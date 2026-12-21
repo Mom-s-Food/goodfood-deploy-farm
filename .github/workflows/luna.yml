@@ -3,8 +3,12 @@ on:
   workflow_dispatch:
     inputs:
       live:
-        description: Run paid development checks with a USD 2 stop threshold
+        description: Enable paid checks (development sample or quality check)
         required: true
+        type: boolean
+        default: false
+      quality:
+        description: Run reviewed quality checks under a single USD 2 cap (requires live)
         type: boolean
         default: false
       full_dev:
@@ -41,13 +45,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Reject incompatible quality options
+        if: inputs.quality && (!inputs.live || inputs.safety || inputs.high_effort || inputs.full_dev || inputs.photo_version != '10' || github.run_attempt != '1')
+        run: exit 1
       - name: Select private main
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_REPO_PAT }}
         run: bash scripts/deploy.sh select
       - name: Verify reviewed source and validate fixtures offline
         env:
-          REVIEWED_DIGEST: aa7cdba67d9265eef9d16b1c58975931d17a80c95c19ad119a10d6ecae1f2b90
+          REVIEWED_DIGEST: 69cb1f5fde88f4b549e6ca43d6d6e5886606e50ce2d59e78b6600bba3cc64b9c
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_INCREMENTAL: "0"
         run: |
@@ -59,8 +66,16 @@ jobs:
           cd "$RUNNER_TEMP/goodfood/source/backend"
           cargo build --locked -p goodfood-evals --bin evals >"$RUNNER_TEMP/build.log" 2>&1
           ./target/debug/evals --root ../evals --gate >"$RUNNER_TEMP/offline.log" 2>&1
+      - name: Run capped quality checks
+        if: inputs.live && inputs.quality
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/goodfood/source"
+          python3 -IB scripts/test/farm_quality.py --live 2>"$RUNNER_TEMP/quality-errors.log"
       - name: Evaluate fixed development cases
-        if: inputs.live
+        if: inputs.live && !inputs.quality
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
           HIGH_EFFORT: ${{ inputs.high_effort }}
@@ -89,7 +104,7 @@ jobs:
             "${scope[@]}" --repeats 1 \
             --max-cost-usd 2 --json "$RUNNER_TEMP/report.json" >"$RUNNER_TEMP/live.log" 2>&1
       - name: Report numeric results only
-        if: always() && inputs.live
+        if: always() && inputs.live && !inputs.quality
         env:
           FULL_DEV: ${{ inputs.full_dev }}
           SAFETY: ${{ inputs.safety }}

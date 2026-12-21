@@ -39,12 +39,22 @@ and candidate preparation stop if this setting is missing or changed.
 The former rollout workflow and its publication commands are retired.
 Do not rerun obsolete workflow revisions.
 
+## Manual quality check
+
+Luna defaults to offline validation. With budget approval, a new manual dispatch
+with both `live=true` and `quality=true` runs the reviewed source's fixed quality
+checks under a single USD 2 cap. Leave all other inputs at their defaults.
+The quality path rejects reruns and cannot also start the development sample.
+Only numeric aggregates and the final reconciled cost leave the runner.
+A missing settlement requires investigation before another paid dispatch.
+No model route or production release is approved by this workflow.
+
 ## Credentials
 
 Restrict the [production environment](https://github.com/Mom-s-Food/goodfood-deploy-farm/settings/environments)
 to the main branch. The existing shared `PRIVATE_REPO_PAT` lets the farm read and
 update private main and publish its packages. Only the manually requested Luna
-development check uses `OPENAI_API_KEY_DEV`. Keep application runtime credentials
+check uses `OPENAI_API_KEY_DEV`. Keep application runtime credentials
 out of this farm. Keep the cutover variable at repository scope.
 
 ## Verify catalog recovery on ARM64
