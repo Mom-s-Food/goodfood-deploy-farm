@@ -54,6 +54,8 @@ files against the version ledger. It then checks the report against the prompt
 and the whitespace-trimmed schema sent by the evaluator. Both checks must pass
 before it prints scores. Keep the spending reservation if the report is missing.
 
+Full development reports include aggregate pairing counts when every food-list mismatch has exactly one category. Missing, extra, both and conflict refer to candidate matches. Older or incomplete reports omit this breakdown. Case names and free-form reasons stay on the runner.
+
 Full development reports count distinct cases with shot, item matching,
 ingredient and place failures. One case may appear in multiple groups. The
 item groups compare returned and expected counts after filtering. Optional

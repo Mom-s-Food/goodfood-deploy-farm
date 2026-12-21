@@ -32,6 +32,24 @@ def fixture(safety=False):
 
 
 class Checks(unittest.TestCase):
+    def test_photo_pairing_diagnostics_require_complete_unique_categories(self):
+        diagnose = runpy.run_path(str(Path(__file__).with_name("luna-results.py")))["photo_diagnostics"]
+        failures = [dict(case=f"private{i}", reasons=[
+            "items: 2 returned do not match the 2 expected", "photo pairing: " + cause])
+            for i, cause in enumerate(("missing", "extra", "both", "conflict"))]
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            diagnose(failures)
+        for category in ("missing", "extra", "both", "conflict"):
+            self.assertIn(f"Photo cases pairing_{category} 1\n", out.getvalue())
+        self.assertNotIn("private", out.getvalue())
+        for invalid in ([], ["photo pairing: private"],
+                        ["photo pairing: missing", "photo pairing: both"]):
+            failures[0]["reasons"][1:] = invalid
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                diagnose(failures)
+            self.assertNotIn("pairing_", out.getvalue())
+            self.assertNotIn("private", out.getvalue())
+
     def test_full_development_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp) / "versions.txt"

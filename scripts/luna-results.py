@@ -10,6 +10,7 @@ def photo_diagnostics(failures):
     """Count distinct cases per cause. Never print case names or reason text."""
     groups = {name: set() for name in (
         "shot", "fewer_items", "same_count_mismatch", "more_items", "ingredient", "place")}
+    pairings = {key: set() for key in ("missing", "extra", "both", "conflict")}
     for failure in failures:
         for reason in failure.get("reasons") or []:
             match = re.fullmatch(r"items: ([0-9]{1,9}) returned do not match the ([0-9]{1,9}) expected", reason)
@@ -17,6 +18,11 @@ def photo_diagnostics(failures):
                 got, expected = map(int, match.groups())
                 key = ("fewer_items" if got < expected else
                        "more_items" if got > expected else "same_count_mismatch")
+            elif reason.startswith("photo pairing: "):
+                category = reason.removeprefix("photo pairing: ")
+                if category in pairings:
+                    pairings[category].add(failure["case"])
+                continue
             elif reason.startswith("shot: got "):
                 key = "shot"
             elif reason.startswith("place: got "):
@@ -28,6 +34,12 @@ def photo_diagnostics(failures):
             groups[key].add(failure["case"])
     for name, cases in groups.items():
         print(f"Photo cases {name} {len(cases)}")
+    # Old reports only have item counts. Never turn missing diagnostics into zeros.
+    mismatches = groups["fewer_items"] | groups["same_count_mismatch"] | groups["more_items"]
+    if (mismatches and set().union(*pairings.values()) == mismatches
+            and sum(map(len, pairings.values())) == len(mismatches)):
+        for key, cases in pairings.items():
+            print(f"Photo cases pairing_{key} {len(cases)}")
 
 
 def summarize(report, full=False, safety=False, *, version=None, ledger=None, effort="low"):
