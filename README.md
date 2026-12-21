@@ -49,6 +49,11 @@ Only numeric aggregates and the final reconciled cost leave the runner.
 A missing settlement requires investigation before another paid dispatch.
 No model route or production release is approved by this workflow.
 
+For development photos, the reporter first checks the exact prompt and schema
+files against the version ledger. It then checks the report against the prompt
+and the whitespace-trimmed schema sent by the evaluator. Both checks must pass
+before it prints scores. Keep the spending reservation if the report is missing.
+
 ## Credentials
 
 Restrict the [production environment](https://github.com/Mom-s-Food/goodfood-deploy-farm/settings/environments)

@@ -1,5 +1,6 @@
 """Synthetic public-runner checks. Never load real requests or credentials."""
 import contextlib
+import hashlib
 import io
 from pathlib import Path
 import runpy
@@ -8,6 +9,10 @@ import unittest
 
 
 summarize = runpy.run_path(str(Path(__file__).with_name("luna-results.py")))["summarize"]
+
+
+def digest(version, schema=b"{}"):
+    return hashlib.sha256(version.encode() + b"\n\0" + schema).hexdigest()
 
 
 def fixture(safety=False):
@@ -22,28 +27,62 @@ def fixture(safety=False):
                 routes=[dict(route=route, stats=stats)])
     report = dict(split="dev", repeats=1, pairs=[pair], judge=dict(costMicroUsd=0))
     if not safety:
-        report["mealPhotoPrompt"] = dict(reference="meal_photo@10", sha256="a" * 64)
+        report["mealPhotoPrompt"] = dict(reference="meal_photo@10", sha256=digest("10"))
     return report
 
 
 class Checks(unittest.TestCase):
+    def test_full_development_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "versions.txt"
+            schema = b"{}\n"
+            (ledger.parent / "v10.md").write_bytes(b"10\n")
+            (ledger.parent / "schema.json").write_bytes(schema)
+            ledger.write_text("10 " + digest("10", schema) + "\n")
+            report = fixture()
+            pair = report["pairs"][0]
+            pair["routes"][0]["stats"]["calls"] = 154
+            suite = pair["suites"][0]
+            suite["caseRuns"] = 154
+            names = ("top1_food_accuracy", "paired_calories_median_abs_pct_error",
+                     "item_grams_log_error_sd", "calories_within_40pct_share",
+                     "no_people_mentioned_share")
+            suite["metrics"] = [dict(metric=n, passed=77, total=154, score=.5,
+                                     threshold=.65, meets=False) for n in names]
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertTrue(summarize(report, full=True, version="10", ledger=ledger))
+            self.assertIn("77/154. Calls 154. Cost in micro USD 40.", out.getvalue())
+            self.assertEqual(out.getvalue().count(" threshold "), 5)
+
     def test_pinned_versions_require_matching_report_and_ledger(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp) / "versions.txt"
-            ledger.write_text("10 " + "a" * 64 + "\n11 " + "b" * 64 + "\n")
+            schema = b"  {}\n"
+            (ledger.parent / "schema.json").write_bytes(schema)
+            for v in ("10", "11"):
+                (ledger.parent / f"v{v}.md").write_bytes(v.encode() + b"\n")
+            ledger.write_text("10 " + digest("10", schema) + "\n11 " + digest("11", schema) + "\n")
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 report = fixture()
                 self.assertFalse(summarize(report, version="10", ledger=ledger))
-                report["mealPhotoPrompt"] = dict(reference="meal_photo@11", sha256="b" * 64)
+                report["mealPhotoPrompt"] = dict(reference="meal_photo@11", sha256=digest("11"))
                 self.assertFalse(summarize(report, version="11", ledger=ledger))
                 self.assertFalse(summarize(fixture(True), safety=True))
-            self.assertNotIn("a" * 64, out.getvalue())
+            self.assertNotIn(digest("10"), out.getvalue())
+            with self.assertRaises(ValueError):
+                report = fixture()
+                report["mealPhotoPrompt"]["sha256"] = digest("10", schema)
+                summarize(report, version="10", ledger=ledger)
+            (ledger.parent / "schema.json").write_bytes(schema.strip())
+            with self.assertRaises(ValueError):
+                summarize(fixture(), version="10", ledger=ledger)
+            (ledger.parent / "schema.json").write_bytes(schema)
             for group in ("routes", "suites"):
                 report = fixture(True)
                 report["pairs"][0][group][0]["route"] = "meal_photo"
                 with self.assertRaises(ValueError):
                     summarize(report, safety=True)
-            for field, value in [("reference", "meal_photo@11"), ("sha256", "b" * 64),
+            for field, value in [("reference", "meal_photo@11"), ("sha256", digest("11")),
                                  ("sha256", "private-placeholder")]:
                 report = fixture()
                 report["mealPhotoPrompt"][field] = value

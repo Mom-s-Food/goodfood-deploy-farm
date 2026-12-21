@@ -1,6 +1,6 @@
 """Only numeric summaries of fixed cases may leave the temporary runner."""
+import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -21,8 +21,14 @@ def summarize(report, full=False, safety=False, *, version=None, ledger=None, ef
             raise ValueError
         digest, = (fields[1] for line in ledger.read_text(encoding="utf-8").splitlines()
                    if len(fields := line.split()) == 2 and fields[0] == version)
-        if (not re.fullmatch("[0-9a-f]{64}", digest)
-                or report.get("mealPhotoPrompt") != {"reference": "meal_photo@" + version, "sha256": digest}):
+        # The ledger binds the exact files. The evaluator sends the trimmed schema.
+        prefix = (ledger.parent / f"v{version}.md").read_bytes() + b"\0"
+        schema = (ledger.parent / "schema.json").read_bytes()
+        if hashlib.sha256(prefix + schema).hexdigest() != digest:
+            raise ValueError
+        expected_prompt = {"reference": "meal_photo@" + version,
+                           "sha256": hashlib.sha256(prefix + schema.strip()).hexdigest()}
+        if report.get("mealPhotoPrompt") != expected_prompt:
             raise ValueError
     if (report["split"] != "dev" or report["repeats"] != 1
             or pair["pair"]["model"] != "gpt-6-luna"
