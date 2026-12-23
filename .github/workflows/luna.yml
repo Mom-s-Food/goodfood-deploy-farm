@@ -54,7 +54,7 @@ jobs:
         run: bash scripts/deploy.sh select
       - name: Verify reviewed source and validate fixtures offline
         env:
-          REVIEWED_DIGEST: 2951483cdf31d494241088541dcfcc19cf1c1f792a25add445707abd252f615e
+          REVIEWED_DIGEST: 7d3fabdd89321388206d8c0263659c5fe33e27f52e43c14b98e8e7504b9b710f
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_INCREMENTAL: "0"
         run: |
