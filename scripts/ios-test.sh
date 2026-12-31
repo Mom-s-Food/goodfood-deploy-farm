@@ -17,6 +17,10 @@ printf 'Source digest '
 printf %s "$(git rev-parse HEAD)" | shasum -a 256 | cut -d' ' -f1
 export GOODFOOD_IOS_TOOLS="$RUNNER_TEMP/ios-tools"
 log="$RUNNER_TEMP/ios-package.log"
+# Leave numeric phase evidence even if the runner cancels Xcode at its time limit.
+python3 -IB "$here/ios-progress.py" "$GOODFOOD_IOS_TOOLS/reports" --watch 2>/dev/null &
+monitor=$!
+trap 'kill "$monitor" 2>/dev/null || true' EXIT
 status=0
 task="test"
 if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi

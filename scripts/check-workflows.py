@@ -45,6 +45,7 @@ assert ios["jobs"]["simulator"]["runs-on"] == (
     "${{ inputs.intel_runner && !inputs.review_snapshots && 'macos-26-intel' || 'macos-26' }}"
 )
 subprocess.run([sys.executable, "-IB", "scripts/test_ios_crash.py"], check=True)
+subprocess.run([sys.executable, "-IB", "scripts/test_ios_progress.py"], check=True)
 
 verify = workflows["verify"]
 assert verify["on"]["schedule"] == [{"cron": "24 * * * *"}]
