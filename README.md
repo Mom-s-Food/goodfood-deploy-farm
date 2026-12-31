@@ -152,3 +152,9 @@ run each of the three numbered groups with the same source digest and farm
 revision. Check the group number and test result in each log. All three must
 pass for a complete result. Use the default selection for app journeys and
 snapshot recording.
+
+To review screenshots, leave the group at its default and enable
+`review_snapshots`. The runner saves candidates only on a private review
+branch. After reviewing and applying the intended changes, choose
+`test_group=snapshots` with recording disabled to compare those suites.
+That comparison alone does not verify the whole package.

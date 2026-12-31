@@ -6,7 +6,7 @@ on:
       test_group:
         description: Package tests only. Run groups 1, 2 and 3 on the same source for complete coverage.
         type: choice
-        options: ["all", "1", "2", "3"]
+        options: ["all", "1", "2", "3", "snapshots"]
         default: "all"
       app_smoke:
         description: Build the mock app and run Maestro smoke journeys instead of package tests

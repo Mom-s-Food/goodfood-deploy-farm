@@ -42,7 +42,7 @@ intel = ios["on"]["workflow_dispatch"]["inputs"]["intel_runner"]
 assert intel["type"] == "boolean" and intel["default"] == "false"
 group = ios["on"]["workflow_dispatch"]["inputs"]["test_group"]
 assert group["type"] == "choice" and group["default"] == "all"
-assert group["options"] == ["all", "1", "2", "3"]
+assert group["options"] == ["all", "1", "2", "3", "snapshots"]
 simulator = ios["jobs"]["simulator"]
 test_step, = [s for s in simulator["steps"] if s.get("run") == "bash scripts/ios-test.sh"]
 assert test_step["env"]["GOODFOOD_IOS_TEST_GROUP"] == "${{ inputs.test_group }}"
