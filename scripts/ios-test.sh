@@ -2,6 +2,7 @@
 set -euo pipefail
 
 # Keep the build log, source and result bundle on the ephemeral runner.
+here="$(cd "$(dirname "$0")" && pwd)"
 cd "$RUNNER_TEMP/goodfood/source"
 version=$(tr -d '[:space:]' < ios/.xcode-version)
 [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || exit 1
@@ -17,7 +18,7 @@ printf %s "$(git rev-parse HEAD)" | shasum -a 256 | cut -d' ' -f1
 export GOODFOOD_IOS_TOOLS="$RUNNER_TEMP/ios-tools"
 log="$RUNNER_TEMP/ios-package.log"
 status=0
-task=test
+task="test"
 if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi
 if [[ "${APP_SMOKE:-false}" == true ]]; then
   [[ "$task" == test ]] || { echo "::error::Choose either recording or app smoke."; exit 1; }
@@ -126,7 +127,9 @@ if [[ "$status" != 0 ]]; then
   for reason in 'Unable to find a destination' 'Could not resolve package' 'command not found' 'SwiftCompile failed' 'No space left' 'Failed to boot' 'failed to install' 'unable to attach' 'test runner exited' 'Failed to build' 'Testing cancelled' 'early unexpected exit' 'failed to start' 'cannot be loaded' 'duplicate output file' 'package resolution' 'failed to load' 'linker command failed' 'missing required module' 'file not found' 'requires a development team' 'could not build' 'Macro expansion' 'Testing failed' 'Stack dump' 'device failed' 'timed out' 'internal error'; do
     if grep -Fqi "$reason" "$log"; then echo "::error::$reason"; fi
   done
-  python3 -I - "$log" "$GOODFOOD_IOS_TOOLS/reports/test.log" <<'PY'
+  python3 -I "$here/ios-crash.py" "$GOODFOOD_IOS_TOOLS/reports/test.log" \
+    "$GOODFOOD_IOS_TOOLS/reports/build.log" "$log"
+  python3 -I - "$log" "$GOODFOOD_IOS_TOOLS/reports/test.log" "$GOODFOOD_IOS_TOOLS/reports/build.log" <<'PY'
 import hashlib, pathlib, re, sys
 seen = set()
 for path in map(pathlib.Path, sys.argv[1:]):
