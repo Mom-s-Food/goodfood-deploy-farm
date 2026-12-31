@@ -46,6 +46,9 @@ with both `live=true` and `quality=true` runs the reviewed source's fixed qualit
 checks under a single USD 2 cap. Leave all other inputs at their defaults.
 The quality path rejects reruns and cannot also start the development sample.
 Only numeric aggregates and the final reconciled cost leave the runner.
+Both paid paths reject an empty development key or one containing whitespace,
+control bytes or non-ASCII characters before starting any requests. This local
+check cannot establish that a provider accepts a key.
 A missing settlement requires investigation before another paid dispatch.
 No model route or production release is approved by this workflow.
 

@@ -21,6 +21,21 @@ for name, workflow in workflows.items():
         assert timeout.isdigit() and 0 < int(timeout) <= 45, name
         assert "uses" not in job, name
 
+# Check only the offline guard. Never run a live step or inherit credentials here.
+paid = [s for s in workflows["luna"]["jobs"]["evaluate"]["steps"]
+        if "OPENAI_API_KEY" in s.get("env", {})]
+assert len(paid) == 2
+assert {s["if"] for s in paid} == {"inputs.live && inputs.quality", "inputs.live && !inputs.quality"}
+for step in paid:
+    assert step["run"].splitlines()[:2] == ["set -euo pipefail", "bash scripts/luna-key.sh"]
+for token in (None, "", " ", " fake", "fake ", "a b", "a\tb", "fake\r\n", "x\x7f", "é", "sample_0.A-b"):
+    env = {} if token is None else {"OPENAI_API_KEY": token}
+    result = subprocess.run(["bash", "scripts/luna-key.sh"], env=env, capture_output=True)
+    valid = token == "sample_0.A-b"
+    assert result.returncode == (0 if valid else 1)
+    assert result.stdout == b""
+    assert result.stderr == (b"" if valid else b"::error::Missing or malformed development key\n")
+
 ios = workflows["ios"]
 assert set(ios["on"]) == {"workflow_dispatch"}
 intel = ios["on"]["workflow_dispatch"]["inputs"]["intel_runner"]

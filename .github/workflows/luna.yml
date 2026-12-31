@@ -72,6 +72,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_DEV }}
         run: |
           set -euo pipefail
+          bash scripts/luna-key.sh
           cd "$RUNNER_TEMP/goodfood/source"
           python3 -IB scripts/test/farm_quality.py --live 2>"$RUNNER_TEMP/quality-errors.log"
       - name: Evaluate fixed development cases
@@ -84,7 +85,7 @@ jobs:
           FULL_DEV: ${{ inputs.full_dev }}
         run: |
           set -euo pipefail
-          [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::Missing development key"; exit 1; }
+          bash scripts/luna-key.sh
           cd "$RUNNER_TEMP/goodfood/source/backend"
           scope=(--parallel 1 --cases "mp-0059,mp-0082,mp-0152" --max-cases 3)
           if [[ "$FULL_DEV" == true ]]; then scope=(--parallel 1 --max-cases 154); fi
