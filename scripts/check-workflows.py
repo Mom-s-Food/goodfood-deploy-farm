@@ -40,6 +40,12 @@ ios = workflows["ios"]
 assert set(ios["on"]) == {"workflow_dispatch"}
 intel = ios["on"]["workflow_dispatch"]["inputs"]["intel_runner"]
 assert intel["type"] == "boolean" and intel["default"] == "false"
+group = ios["on"]["workflow_dispatch"]["inputs"]["test_group"]
+assert group["type"] == "choice" and group["default"] == "all"
+assert group["options"] == ["all", "1", "2", "3"]
+simulator = ios["jobs"]["simulator"]
+test_step, = [s for s in simulator["steps"] if s.get("run") == "bash scripts/ios-test.sh"]
+assert test_step["env"]["GOODFOOD_IOS_TEST_GROUP"] == "${{ inputs.test_group }}"
 assert ios["permissions"] == {"contents": "read"}
 assert ios["jobs"]["simulator"]["runs-on"] == (
     "${{ inputs.intel_runner && !inputs.review_snapshots && 'macos-26-intel' || 'macos-26' }}"

@@ -24,6 +24,14 @@ trap 'kill "$monitor" 2>/dev/null || true' EXIT
 status=0
 task="test"
 if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi
+group=${GOODFOOD_IOS_TEST_GROUP:-all}
+if [[ "$group" != all ]]; then
+  [[ "$group" =~ ^[123]$ && "$task" == test && "${APP_SMOKE:-false}" == false ]] || {
+    echo "::error::Choose a package group only for test runs."
+    exit 1
+  }
+  echo "Package group $group of 3"
+fi
 if [[ "${APP_SMOKE:-false}" == true ]]; then
   [[ "$task" == test ]] || { echo "::error::Choose either recording or app smoke."; exit 1; }
   export MAESTRO_CLI_NO_ANALYTICS=1
@@ -72,6 +80,10 @@ PY
   done
 else
   bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
+  if [[ "$group" != all ]] && ! grep -Fxq "==> iOS package group $group" "$log"; then
+    echo "::error::The source did not select the requested test group."
+    status=1
+  fi
 fi
 result="$GOODFOOD_IOS_TOOLS/reports/tests.xcresult"
 if [[ "${APP_SMOKE:-false}" == true ]]; then

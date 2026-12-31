@@ -3,6 +3,11 @@ name: Test iOS package
 on:
   workflow_dispatch:
     inputs:
+      test_group:
+        description: Package tests only. Run groups 1, 2 and 3 on the same source for complete coverage.
+        type: choice
+        options: ["all", "1", "2", "3"]
+        default: "all"
       app_smoke:
         description: Build the mock app and run Maestro smoke journeys instead of package tests
         type: boolean
@@ -40,6 +45,7 @@ jobs:
       - name: Build and test on the simulator
         env:
           REVIEW_SNAPSHOTS: ${{ inputs.review_snapshots }}
+          GOODFOOD_IOS_TEST_GROUP: ${{ inputs.test_group }}
           APP_SMOKE: ${{ inputs.app_smoke }}
         run: bash scripts/ios-test.sh
       - name: Save candidate snapshots for private review
