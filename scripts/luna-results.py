@@ -6,6 +6,19 @@ import sys
 from pathlib import Path
 
 
+def outage_counts(stats, unavailable):
+    # Never use provider strings or labels supplied by a report as public output.
+    allowed = ("breaker", "connection", "timeout", "http408", "http429", "http5xx", "failed200", "other")
+    if "unavailableCauses" not in stats:
+        return []
+    causes = stats["unavailableCauses"]
+    if (not isinstance(causes, dict) or set(causes).difference(allowed)
+            or any(type(n) is not int or n < 0 for n in causes.values())
+            or sum(causes.values()) != unavailable):
+        raise ValueError
+    return [(key, causes[key]) for key in allowed if causes.get(key)]
+
+
 def photo_diagnostics(failures):
     """Count distinct cases per cause. Never print case names or reason text."""
     groups = {name: set() for name in (
@@ -88,6 +101,20 @@ def summarize(report, full=False, safety=False, *, version=None, ledger=None, ef
     passed, total, calls, invalid, unavailable, cost, judge = values
     if not safety:
         print(f"Photo prompt version {version}.")
+    incomplete = bool(invalid or unavailable or calls < count or total != count)
+    if full and incomplete:
+        # Outages can leave the paired-plate metrics undefined. Preserve metering,
+        # withhold quality claims and fail the check before reading those scores.
+        retries = stats.get("retries")
+        if retries is not None and (type(retries) is not int or not 0 <= retries <= calls):
+            raise ValueError
+        print(f"Incomplete evaluation. Cases {count}. Calls {calls}. Cost in micro USD {cost + judge}.")
+        print(f"Invalid {invalid}. Unavailable {unavailable}.")
+        if retries is not None:
+            print(f"Retries {retries}.")
+        for category, amount in outage_counts(stats, unavailable):
+            print(f"Unavailable {category} {amount}")
+        return True
     print(f"{primary} {passed}/{total}. Calls {calls}. Cost in micro USD {cost + judge}.")
     for index, case in enumerate(cases, 1):
         print(f"Case {index} flagged {int(case in failures)}")
@@ -100,7 +127,6 @@ def summarize(report, full=False, safety=False, *, version=None, ledger=None, ef
                 if any(r.startswith(f"rubric {rule} (judge") for r in reasons):
                     print(f"Case {index} check {rule} failed in judging")
     print(f"Invalid {invalid}. Unavailable {unavailable}.")
-    incomplete = bool(invalid or unavailable or calls < count or total != count)
     if full:
         photo_diagnostics(suite.get("failures", []))
         metrics = {m["metric"]: m for m in suite["metrics"]}

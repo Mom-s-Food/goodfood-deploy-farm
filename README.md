@@ -59,6 +59,14 @@ files against the version ledger. It then checks the report against the prompt
 and the whitespace-trimmed schema sent by the evaluator. Both checks must pass
 before it prints scores. Keep the spending reservation if the report is missing.
 
+An incomplete full photo run fails the check and reports only the attempt,
+retry, availability and metered cost totals. A missing prediction gives no
+evidence of food recognition accuracy. The call count includes retries and
+can include requests stopped locally by the circuit breaker. New reports
+distinguish local rejections, connection failures, timeouts and HTTP error
+groups. Only fixed numeric counts that reconcile with the unavailable total
+are shown. Older reports omit the breakdown.
+
 Full development reports include aggregate pairing counts when every food-list mismatch has exactly one category. Missing, extra, both and conflict refer to candidate matches. Older or incomplete reports omit this breakdown. Case names and free-form reasons stay on the runner.
 
 Full development reports count distinct cases with shot, item matching,

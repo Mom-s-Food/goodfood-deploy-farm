@@ -84,6 +84,50 @@ class Checks(unittest.TestCase):
                           "ingredient", "place"):
                 self.assertIn(f"Photo cases {cause} 1\n", out.getvalue())
 
+    def test_incomplete_photo_run_keeps_usage_without_claiming_accuracy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "versions.txt"
+            (ledger.parent / "v10.md").write_bytes(b"10\n")
+            (ledger.parent / "schema.json").write_bytes(b"{}")
+            ledger.write_text("10 " + digest("10") + "\n")
+            report = fixture()
+            pair = report["pairs"][0]
+            pair["pair"]["effort"] = "high"
+            stats = pair["routes"][0]["stats"]
+            suite = pair["suites"][0]
+            suite.update(caseRuns=154, failures=[dict(case="PRIVATE", reasons=["PRIVATE"])])
+            suite["metrics"][0].update(passed=0, total=154, score=0, threshold=.7, meets=False)
+            # With no paired plates the remaining metrics may be absent or undefined.
+            suite["metrics"].append(dict(metric="paired_calories_median_abs_pct_error", score=None))
+            for calls, unavailable, cost in ((308, 308, 0), (155, 1, 30)):
+                stats.update(calls=calls, unavailable=unavailable, costMicroUsd=cost, retries=calls - 154)
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    self.assertTrue(summarize(report, full=True, version="10", ledger=ledger, effort="high"))
+                message = out.getvalue()
+                self.assertIn(f"Calls {calls}. Cost in micro USD {cost}.", message)
+                self.assertIn(f"Unavailable {unavailable}.", message)
+                self.assertIn(f"Retries {calls - 154}.", message)
+                self.assertIn("Incomplete", message)
+                for label in ("top1_food_accuracy", "threshold", "flagged", "PRIVATE"):
+                    self.assertNotIn(label, message)
+            stats.update(calls=308, unavailable=308, retries=154, unavailableCauses={"http429": 5, "breaker": 303})
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertTrue(summarize(report, full=True, version="10", ledger=ledger, effort="high"))
+            self.assertIn("Unavailable http429 5", out.getvalue())
+            self.assertIn("Unavailable breaker 303", out.getvalue())
+            self.assertNotIn("PRIVATE", out.getvalue())
+            for bad in ({"PRIVATE": 308}, {"other": 307}, {"http408": True, "timeout": 307},
+                        {"connection": -1, "http5xx": 309}, {"failed200": "PRIVATE"}, []):
+                stats["unavailableCauses"] = bad
+                with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(ValueError):
+                    summarize(report, full=True, version="10", ledger=ledger, effort="high")
+                self.assertNotIn("PRIVATE", out.getvalue())
+            del stats["unavailableCauses"]
+            stats["retries"] = "PRIVATE"
+            with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(ValueError):
+                summarize(report, full=True, version="10", ledger=ledger, effort="high")
+            self.assertNotIn("PRIVATE", out.getvalue())
+
     def test_pinned_versions_require_matching_report_and_ledger(self):
         with tempfile.TemporaryDirectory() as tmp:
             ledger = Path(tmp) / "versions.txt"
