@@ -49,6 +49,11 @@ Only numeric aggregates and the final reconciled cost leave the runner.
 A missing settlement requires investigation before another paid dispatch.
 No model route or production release is approved by this workflow.
 
+High-effort development photos require a fresh dispatch. The evaluator runs one
+call at a time and checks spending before each request. It stops starting calls
+at USD 1.40, reserving USD 0.60 for the final call within a USD 2 budget.
+This comparison does not change the effort used for release checks.
+
 For development photos, the reporter first checks the exact prompt and schema
 files against the version ledger. It then checks the report against the prompt
 and the whitespace-trimmed schema sent by the evaluator. Both checks must pass

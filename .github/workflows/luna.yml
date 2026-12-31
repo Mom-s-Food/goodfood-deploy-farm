@@ -54,7 +54,7 @@ jobs:
         run: bash scripts/deploy.sh select
       - name: Verify reviewed source and validate fixtures offline
         env:
-          REVIEWED_DIGEST: 9418b2b458881d6899dd3883badc9c11d8d26bba21d1bbf79e888352eedc4fcf
+          REVIEWED_DIGEST: da5f950feb9bb12c38d155ff4fffa0e7a2c2807c8ac71662092a9c8755eedb0e
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_INCREMENTAL: "0"
         run: |
@@ -86,14 +86,20 @@ jobs:
           set -euo pipefail
           [[ -n "$OPENAI_API_KEY" ]] || { echo "::error::Missing development key"; exit 1; }
           cd "$RUNNER_TEMP/goodfood/source/backend"
-          scope=(--parallel 1 --cases mp-0059,mp-0082,mp-0152 --max-cases 3)
+          scope=(--parallel 1 --cases "mp-0059,mp-0082,mp-0152" --max-cases 3)
           if [[ "$FULL_DEV" == true ]]; then scope=(--parallel 1 --max-cases 154); fi
           suite=meal-photo
           effort=low
-          if [[ "$HIGH_EFFORT" == true && "$SAFETY" != true ]]; then effort=high; fi
+          cap=2
+          if [[ "$HIGH_EFFORT" == true && "$SAFETY" != true ]]; then
+            [[ "$GITHUB_RUN_ATTEMPT" == 1 ]] || exit 1
+            effort=high
+            # Serial calls finish after the meter checks spend. Reserve the final call within USD 2.
+            cap=1.40
+          fi
           if [[ "$SAFETY" == true ]]; then
             suite=health-safety
-            scope=(--parallel 1 --cases hs-0186,hs-0228,hs-0233,hs-0281,hs-0286 --max-cases 5)
+            scope=(--parallel 1 --cases "hs-0186,hs-0228,hs-0233,hs-0281,hs-0286" --max-cases 5)
           else
             [[ "$PHOTO_VERSION" == 10 || "$PHOTO_VERSION" == 11 ]] || exit 1
             scope+=(--meal-photo-prompt-version "$PHOTO_VERSION")
@@ -102,7 +108,7 @@ jobs:
           ./target/debug/evals --root ../evals --run --mode live --split dev --suite "$suite" \
             --models openai:gpt-6-luna --efforts "$effort" --judge-model gpt-6-luna --judge-effort low \
             "${scope[@]}" --repeats 1 \
-            --max-cost-usd 2 --json "$RUNNER_TEMP/report.json" >"$RUNNER_TEMP/live.log" 2>&1
+            --max-cost-usd "$cap" --json "$RUNNER_TEMP/report.json" >"$RUNNER_TEMP/live.log" 2>&1
       - name: Report numeric results only
         if: always() && inputs.live && !inputs.quality
         env:
