@@ -21,6 +21,16 @@ for name, workflow in workflows.items():
         assert timeout.isdigit() and 0 < int(timeout) <= 45, name
         assert "uses" not in job, name
 
+ios = workflows["ios"]
+assert set(ios["on"]) == {"workflow_dispatch"}
+intel = ios["on"]["workflow_dispatch"]["inputs"]["intel_runner"]
+assert intel["type"] == "boolean" and intel["default"] == "false"
+assert ios["permissions"] == {"contents": "read"}
+assert ios["jobs"]["simulator"]["runs-on"] == (
+    "${{ inputs.intel_runner && !inputs.review_snapshots && 'macos-26-intel' || 'macos-26' }}"
+)
+subprocess.run([sys.executable, "-IB", "scripts/test_ios_crash.py"], check=True)
+
 verify = workflows["verify"]
 assert verify["on"]["schedule"] == [{"cron": "24 * * * *"}]
 assert verify["on"]["push"] == {

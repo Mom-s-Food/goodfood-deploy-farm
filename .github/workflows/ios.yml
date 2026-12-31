@@ -7,6 +7,10 @@ on:
         description: Build the mock app and run Maestro smoke journeys instead of package tests
         type: boolean
         default: false
+      intel_runner:
+        description: Use standard Intel capacity for package tests or app smoke when Apple Silicon is busy
+        type: boolean
+        default: false
       review_snapshots:
         description: Record simulator images on a separate private review branch
         type: boolean
@@ -22,7 +26,7 @@ concurrency:
 jobs:
   simulator:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel_runner && !inputs.review_snapshots && 'macos-26-intel' || 'macos-26' }}
     environment: production
     timeout-minutes: 45
     steps:

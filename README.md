@@ -134,3 +134,12 @@ The temporary hourly fallback is retired. Running `python -I scripts/hourly_fall
 checks its status. Only explicit `--dispatch` can request verification before
 retirement, when the farm is idle and the exact pair has yet to pass. It cannot
 publish images or update pins.
+
+## iOS runner availability
+
+The iOS job uses the standard Apple Silicon runner by default. If capacity
+prevents assignment, select `intel_runner` on a fresh manual dispatch to use
+the [standard Intel macOS 26 image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md)
+for package tests or app smoke. It uses the same Xcode and simulator versions.
+Snapshot recording stays on Apple Silicon. Recheck any image differences
+on the original architecture before considering a baseline change.
