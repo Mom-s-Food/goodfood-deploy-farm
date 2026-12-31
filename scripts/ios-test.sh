@@ -26,12 +26,14 @@ task="test"
 if [[ "${REVIEW_SNAPSHOTS:-false}" == true ]]; then task=record-snapshots; fi
 group=${GOODFOOD_IOS_TEST_GROUP:-all}
 if [[ "$group" != all ]]; then
-  [[ "$group" =~ ^([123]|snapshots)$ && "$task" == test && "${APP_SMOKE:-false}" == false ]] || {
+  [[ "$group" =~ ^(1|[23][ab]?|snapshots)$ && "$task" == test && "${APP_SMOKE:-false}" == false ]] || {
     echo "::error::Choose a package group only for test runs."
     exit 1
   }
   if [[ "$group" == snapshots ]]; then
     echo "Comparing simulator images"
+  elif [[ "$group" == [23][ab] ]]; then
+    echo "Package group $group"
   else
     echo "Package group $group of 3"
   fi

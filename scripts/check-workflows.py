@@ -42,7 +42,30 @@ intel = ios["on"]["workflow_dispatch"]["inputs"]["intel_runner"]
 assert intel["type"] == "boolean" and intel["default"] == "false"
 group = ios["on"]["workflow_dispatch"]["inputs"]["test_group"]
 assert group["type"] == "choice" and group["default"] == "all"
-assert group["options"] == ["all", "1", "2", "3", "snapshots"]
+assert group["options"] == ["all", "1", "2", "3", "2a", "2b", "3a", "3b", "snapshots"]
+
+# Exercise just the input gate, without a checkout, runner tools or credentials.
+runner = Path("scripts/ios-test.sh").read_text()
+gate = runner[runner.index('task="test"'):runner.index('if [[ "${APP_SMOKE:-false}" == true ]]; then')]
+assert 'grep -Fxq "==> iOS package group $group" "$log"' in runner
+for selection in [None, *group["options"], "1a", "2c", "3A", " 2a", "3b ", "2a\nother", "2a,2b", "other"]:
+    for mode in [None, "APP_SMOKE", "REVIEW_SNAPSHOTS"]:
+        env = {} if selection is None else {"GOODFOOD_IOS_TEST_GROUP": selection}
+        if mode:
+            env[mode] = "true"
+        run = subprocess.run(["bash", "-eu", "-c", gate], env=env, capture_output=True, text=True)
+        if selection in (None, "all"):
+            status, message = 0, ""
+        elif mode or selection not in group["options"]:
+            status, message = 1, "::error::Choose a package group only for test runs.\n"
+        elif selection == "snapshots":
+            status, message = 0, "Comparing simulator images\n"
+        elif selection.isdigit():
+            status, message = 0, f"Package group {selection} of 3\n"
+        else:
+            status, message = 0, f"Package group {selection}\n"
+        assert (run.returncode, run.stdout, run.stderr) == (status, message, ""), (selection, mode)
+
 simulator = ios["jobs"]["simulator"]
 test_step, = [s for s in simulator["steps"] if s.get("run") == "bash scripts/ios-test.sh"]
 assert test_step["env"]["GOODFOOD_IOS_TEST_GROUP"] == "${{ inputs.test_group }}"

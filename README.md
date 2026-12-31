@@ -148,10 +148,12 @@ Snapshot recording stays on Apple Silicon. Recheck any image differences
 on the original architecture before considering a baseline change.
 
 Package verification defaults to the whole suite. If it exceeds the job limit,
-run each of the three numbered groups with the same source digest and farm
-revision. Check the group number and test result in each log. All three must
-pass for a complete result. Use the default selection for app journeys and
-snapshot recording.
+run groups 1, 2 and 3 separately. If a group needs splitting, run both
+`2a` and `2b` for group 2 or both `3a` and `3b` for group 3. Both parts must
+pass to count as the whole group. Use the same source digest and farm
+revision for every run. Check each selection and result in the logs before
+counting all three groups as complete. Keep the default selection for app
+journeys and snapshot recording.
 
 To review screenshots, leave the group at its default and enable
 `review_snapshots`. The runner saves candidates only on a private review
