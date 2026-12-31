@@ -11,6 +11,17 @@ class Progress(unittest.TestCase):
         tool = Path(__file__).with_name("ios-progress.py")
         return subprocess.check_output([sys.executable, "-IB", str(tool), root], text=True)
 
+    def test_private_snapshot_results_only_expose_counts(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root, "synthetic.log")
+            counts = ("Snapshot references total=172 written=169\n"
+                      "Snapshot tests required=46 passed=45 missing=1 failed=0 duplicates=0\n")
+            log.write_text(counts + "Snapshot references total=42 written=13 /private/name\n"
+                           "Snapshot tests required=0 passed=0 missing=0 failed=0 duplicates=0 user text\n")
+            tool = Path(__file__).with_name("ios-progress.py")
+            observed = subprocess.check_output([sys.executable, "-IB", str(tool), log, "--snapshots"], text=True)
+            self.assertEqual(observed, counts)
+
     def test_missing_reports(self):
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(self.counts(root),

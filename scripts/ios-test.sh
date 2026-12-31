@@ -84,6 +84,9 @@ PY
   done
 else
   bash ios/scripts/ci.sh "$task" >"$log" 2>&1 || status=$?
+  if [[ "$task" == record-snapshots || "$group" == snapshots ]]; then
+    python3 -IB "$here/ios-progress.py" "$log" --snapshots
+  fi
   if [[ "$group" != all ]] && ! grep -Fxq "==> iOS package group $group" "$log"; then
     echo "::error::The source did not select the requested test group."
     status=1

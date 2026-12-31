@@ -1,5 +1,6 @@
 """Periodic counts only. The final verdict always comes from the original test runner."""
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -29,7 +30,16 @@ def counts(root):
 
 if __name__ == "__main__":
     reports = Path(sys.argv[1])
-    if "--watch" in sys.argv:
+    if "--snapshots" in sys.argv:
+        metrics = re.compile(
+            r"Snapshot (?:references total=[0-9]+ written=[0-9]+|"
+            r"tests required=[0-9]+ passed=[0-9]+ missing=[0-9]+ failed=[0-9]+ duplicates=[0-9]+)"
+        )
+        with reports.open(errors="replace") as log:
+            for line in log:
+                if metrics.fullmatch(line.rstrip("\n")):
+                    print(line, end="")
+    elif "--watch" in sys.argv:
         while True:
             time.sleep(180)
             print(counts(reports), flush=True)
